@@ -27,6 +27,11 @@ class User(db.Model):
         uselist=False,
         cascade="all, delete-orphan",
     )
+    favorites = db.relationship(
+        "Favorite",
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
 
 
 class Wedding(db.Model):
@@ -78,6 +83,25 @@ class Wedding(db.Model):
         order_by="ProviderMessage.id.asc()",
     )
 
+class Favorite(db.Model):
+    __tablename__ = "favorites"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    item_id = db.Column(db.String(120), nullable=False)
+    item_title = db.Column(db.String(255), nullable=False, default="")
+    item_image = db.Column(db.Text, nullable=False, default="")
+
+    user = db.relationship("User", back_populates="favorites")
+
+    __table_args__ = (
+        db.UniqueConstraint("user_id", "item_id", name="uq_user_item"),
+    )
 
 class SavedVenue(db.Model):
     __tablename__ = "saved_venues"

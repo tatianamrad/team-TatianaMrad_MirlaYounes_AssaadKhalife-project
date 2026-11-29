@@ -1,31 +1,75 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}My Project{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}3a2belkon (عقْبَالْكُن) — Lebanese Wedding Venues &amp; Planning Atelier{% endblock %}</title>
+  {% block base_stylesheet %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  {% endblock %}
+  {% block extra_css %}{% endblock %}
 </head>
-<body>
-  <header class="nav">
-    <a class="brand" href="{{ url_for('home') }}">My Project</a>
-    <nav>
-      <a href="{{ url_for('home') }}">Home</a>
-      {% if current_user %}
-        <a href="{{ url_for('favorites') }}">My Favorites</a>
-        <span class="who">{{ current_user.email }}</span>
-        <a href="{{ url_for('logout') }}">Log out</a>
-      {% else %}
-        <a href="{{ url_for('login') }}">Log in</a>
-        <a href="{{ url_for('signup') }}">Sign up</a>
-      {% endif %}
-    </nav>
+<body{% block body_attrs %}{% endblock %}>
+  {% block skip_link %}
+  <a href="#mainContent" class="skip-link">Skip to main content</a>
+  {% endblock %}
+
+  {% block header %}
+  <header class="site-header">
+    <div class="top-bar">
+      <a href="{{ url_for('public.home') }}" class="brand-crest">
+        <span class="brand-titles">
+          <span class="brand-title-main">3a2belkon</span>
+          <span class="brand-title-sub">عقْبَالْكُن · LEBANON</span>
+        </span>
+      </a>
+
+      <nav aria-label="Primary navigation">
+        <ul class="nav-links">
+          {% block nav_items %}
+          <li><a href="{{ url_for('public.home') }}" class="nav-btn">Home</a></li>
+          <li><a href="{{ url_for('public.venues_map') }}" class="nav-btn">Browse Venues</a></li>
+          <li><a href="{{ url_for('public.services_directory') }}" class="nav-btn">Vendors</a></li>
+          <li><a href="{{ url_for('planning.couple_dashboard') }}" class="nav-btn">Planning Dashboard</a></li>
+          {% endblock %}
+        </ul>
+      </nav>
+
+      <div class="header-right">
+        {% block header_right %}
+        <div class="currency-switch" role="group" aria-label="Display currency">
+          <button type="button" class="curr-btn active" data-curr="USD">$ USD</button>
+          <button type="button" class="curr-btn" data-curr="LBP">LBP ل.ل.</button>
+        </div>
+        <div class="header-auth-slot" id="headerAccountSlot"></div>
+        {% endblock %}
+      </div>
+    </div>
   </header>
-  <main class="container">
-    {% with messages = get_flashed_messages() %}
-      {% if messages %}<div class="flash">{% for m in messages %}<p>{{ m }}</p>{% endfor %}</div>{% endif %}
-    {% endwith %}
+  {% endblock %}
+
+  <main id="mainContent">
     {% block content %}{% endblock %}
   </main>
+
+  {% block footer %}
+  <footer class="site-footer">
+    <p style="font-family:var(--font-display); font-size:1.1rem; color:var(--text); margin-bottom:4px;">3a2belkon · عقْبَالْكُن</p>
+    <p><small>{% block footer_note %}Lebanese Wedding Venues, Trusted Vendors &amp; Couple Planning Atelier{% endblock %}</small></p>
+  </footer>
+  {% endblock %}
+
+  {% block toast %}
+  <output class="toast" id="toastEl" role="status" aria-live="polite"></output>
+  {% endblock %}
+
+  {% block bootstrap_scripts %}
+  {% if page_bootstrap is defined %}
+  <script id="pageBootstrap" type="application/json">{{ page_bootstrap | tojson }}</script>
+  <script src="{{ url_for('static', filename='utils.js') }}"></script>
+  {% endif %}
+  {% endblock %}
+
+  {% block extra_js %}{% endblock %}
 </body>
 </html>

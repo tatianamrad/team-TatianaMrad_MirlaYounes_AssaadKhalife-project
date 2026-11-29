@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}3a2belkon (عقبالكن) — Private Wedding Guest RSVP{% endblock %}
+{% block base_stylesheet %}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/rsvp.css') }}" />{% endblock %}
+
+{% block header %}
+<header class="rsvp-header">
+  <a href="{{ url_for('public.home') }}" class="rsvp-brand">3a2belkon · <span>عقْبَالْكُن</span></a>
+  <a href="{{ url_for('public.home') }}" class="rsvp-back">← Explore 3a2belkon</a>
+</header>
+{% endblock %}
+
+{% block content %}
+<main id="mainContent">
+  <article class="rsvp-card">
+    {% if not wedding %}
+      <span class="spaced-caps">Invalid or Rotated Token</span>
+      <h1>RSVP Link Unavailable</h1>
+      <p class="alert alert-error">{{ error }}</p>
+
+    {% elif submitted %}
+      <span class="spaced-caps">Mabrouk · عقبالكن</span>
+      <h1>Thank You, {{ guest_name }}!</h1>
+      <p class="alert alert-ok">Your RSVP has been sent to <strong>{{ wedding.couple_names }}</strong> ({{ wedding.wedding_date }} · {{ wedding.city }}).</p>
+      <a href="{{ url_for('public.home') }}" class="btn-cedar">Return to 3a2belkon Welcome Page</a>
+
+    {% else %}
+      <header>
+        <span class="spaced-caps">Private Guest Invitation · No Account Required</span>
+        <div class="title-row">
+          <h1>{{ wedding.couple_names }}</h1>
+          <span class="pill {{ 'pill-green' if wedding.rsvp_open else 'pill-red' }}">RSVP {{ 'Open' if wedding.rsvp_open else 'Closed' }}</span>
+        </div>
+        <p class="meta">Celebration Date: <strong>{{ wedding.wedding_date }}</strong> · Region: <strong>{{ wedding.city }}, Lebanon</strong></p>
+      </header>
+
+      {% if error %}<p role="alert" class="alert alert-error">{{ error }}</p>{% endif %}
+
+      {% if not wedding.rsvp_open %}
+        <section role="alert" class="closed-box">
+          <strong>Online RSVPs Are Currently Closed</strong>
+          <p>{{ wedding.couple_names }} have closed online replies for this invitation link.</p>
+        </section>
+      {% else %}
+        <p class="note">Privacy guarantee: Guests submit only their own reply here and never see the couple's guest list or other phone numbers.</p>
+        <form method="post" action="{{ url_for('planning.guest_rsvp', token=wedding.rsvp_token) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <div class="field">
+            <label for="gName">Your Full Name</label>
+            <input type="text" id="gName" name="name" placeholder="e.g. Nadine Khoury" required />
+          </div>
+          <div class="field">
+            <label for="gPhone">Lebanese Mobile Phone</label>
+            <input type="tel" id="gPhone" name="phone" placeholder="e.g. 03 712 490 or +961 70 222 333" required />
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="gStatus">Attendance</label>
+              <select id="gStatus" name="status">
+                <option value="attending">Joyfully Attending</option>
+                <option value="declined">Regretfully Declining</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="gPlus">Plus-Ones (0–10)</label>
+              <input type="number" id="gPlus" name="plus_ones" min="0" max="10" value="1" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="gDiet">Dietary Notes</label>
+            <input type="text" id="gDiet" name="dietary_notes" placeholder="e.g. Vegetarian, Nut allergy" />
+          </div>
+          <button type="submit" class="btn-cedar">Send Private RSVP to Couple</button>
+        </form>
+      {% endif %}
+    {% endif %}
+  </article>
+</main>
+{% endblock %}
+
+{% block footer %}
+<footer><p><small>3a2belkon · عقبالكن — Protected Guest Token RSVP</small></p></footer>
+{% endblock %}
+
+{% block toast %}{% endblock %}

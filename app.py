@@ -9,6 +9,11 @@ Run locally:   flask run --debug    ->   http://127.0.0.1:5000
 """
 import os
 from functools import wraps
+from helpers import init_oauth
+from blueprints.auth import auth_bp
+from blueprints.bookings import bookings_bp
+from blueprints.planning import planning_bp
+from blueprints.public import public_bp
 
 from flask import (Flask, render_template, request, redirect, url_for,
                    session, flash, abort)
@@ -39,6 +44,9 @@ app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 db.init_app(app)
 with app.app_context():
     db.create_all()
+init_oauth(app)
+for bp in (public_bp, auth_bp, planning_bp, bookings_bp):
+    app.register_blueprint(bp)
 
 
 @app.context_processor
@@ -58,15 +66,15 @@ def login_required(view):
     def wrapped(*args, **kwargs):
         if "user_id" not in session:
             flash("Please log in first.")
-            return redirect(url_for("login"))
+            return redirect(url_for("auth.auth_page", next=request.path))
         return view(*args, **kwargs)
     return wrapped
 
 
 # ---------- content (from your API) --------------------------------
-@app.route("/")
-def home():
-    return render_template("home.html")
+# @app.route("/")
+# def home():
+#     return render_template("home.html")
 
 
 @app.route("/search")
@@ -101,26 +109,26 @@ def item(item_id):
 #   logout        : session.clear(); redirect home.
 # A worked version of favorites below shows how session["user_id"] is used.
 
-@app.route("/signup", methods=["GET", "POST"])
-def signup():
-    if request.method == "POST":
-        # TODO: implement sign-up (see the Sessions & Login slides).
-        pass
-    return render_template("signup.html", errors={}, data={})
+# @app.route("/signup", methods=["GET", "POST"])
+# def signup():
+#     if request.method == "POST":
+#         # TODO: implement sign-up (see the Sessions & Login slides).
+#         pass
+#     return render_template("signup.html", errors={}, data={})
 
 
-@app.route("/login", methods=["GET", "POST"])
-def login():
-    if request.method == "POST":
-        # TODO: implement log-in (see the Sessions & Login slides).
-        pass
-    return render_template("login.html", errors={}, data={})
+# @app.route("/login", methods=["GET", "POST"])
+# def login():
+#     if request.method == "POST":
+#         # TODO: implement log-in (see the Sessions & Login slides).
+#         pass
+#     return render_template("login.html", errors={}, data={})
 
 
-@app.route("/logout")
-def logout():
-    # TODO: end the session (hint: session.clear()), then redirect home.
-    return redirect(url_for("home"))
+# @app.route("/logout")
+# def logout():
+#     # TODO: end the session (hint: session.clear()), then redirect home.
+#     return redirect(url_for("home"))
 
 
 # ---------- favorites (login required) -----------------------------
