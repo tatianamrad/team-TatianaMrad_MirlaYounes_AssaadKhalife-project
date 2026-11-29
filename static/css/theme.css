@@ -1,0 +1,616 @@
+/* ==========================================================================
+   static/css/theme.css -- 3a2belkon "fairy" theme: blush pink, ivory, champagne gold, soft greenery.
+   Loaded by base.html AFTER style.css, so it re-colours every page.
+
+   1. Colours & fonts (also replaces style.css's pink variables)
+   2. Header + side menu
+   3. Buttons
+   4. Home page sections
+   5. Footer
+   6. Phones
+   ========================================================================== */
+
+/* ---------- 1. Colours & fonts ---------- */
+:root {
+  --lx-rose:       #9A5C62;   /* dusty rose: buttons, links, logo (white text on it stays readable) */
+  --lx-cocoa:      #4A3433;   /* deep rose-brown: footer, headings */
+  --lx-blush:      #F7E9E6;   /* fairy pink: soft section backgrounds */
+  --lx-petal:      #EFD3CF;   /* a little stronger pink: panels, highlights */
+  --lx-ivory:      #FFFBF8;   /* page background (warm white) */
+  --lx-gold:       #C9A45C;   /* champagne gold: thin lines, Arabic, accents */
+  --lx-gold-deep:  #8F6C33;   /* gold for small text on light backgrounds */
+  --lx-sage:       #9DA68E;   /* soft greenery, like the flowers in the photos */
+  --lx-ink:        #3E302E;   /* main text: warm cocoa, softer than black */
+  --lx-stone:      #85706C;   /* secondary text */
+  --lx-line:       #EEDDD8;   /* thin borders */
+
+  --lx-serif:  "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --lx-sans:   "Jost", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --lx-arabic: "Amiri", "Traditional Arabic", serif;
+
+  /* Arabic 8-point star pattern (drawn in SVG, used as a background) */
+  --lx-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%23C9A45C' stroke-opacity='.35'%3E%3Crect x='16' y='16' width='24' height='24'/%3E%3Crect x='16' y='16' width='24' height='24' transform='rotate(45 28 28)'/%3E%3C/g%3E%3C/svg%3E");
+
+  /* Override style.css so the dashboard, map, auth pages lose the pink too */
+  --ivory: var(--lx-ivory);
+  --ivory-deep: var(--lx-blush);
+  --pink-900: var(--lx-cocoa);
+  --pink-700: var(--lx-rose);
+  --pink-600: var(--lx-rose);
+  --pink-500: var(--lx-rose);
+  --pink-300: var(--lx-petal);
+  --pink-200: var(--lx-line);
+  --pink-100: var(--lx-blush);
+  --gold-700: var(--lx-gold-deep);
+  --gold-500: var(--lx-gold);
+  --text: var(--lx-ink);
+  --text-soft: #5C4845;
+  --text-faint: var(--lx-stone);
+  --font-display: var(--lx-serif);
+  --font-body: var(--lx-sans);
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 10px;
+  --shadow-sm: 0 2px 10px rgba(74, 52, 51, 0.06);
+  --shadow-md: 0 10px 28px rgba(74, 52, 51, 0.10);
+  --shadow-lg: 0 22px 54px rgba(74, 52, 51, 0.16);
+}
+
+body {
+  background: var(--lx-ivory);
+  color: var(--lx-ink);
+  font-family: var(--lx-sans);
+}
+
+/* Lily corners behind the WHOLE page (static/img/lily-corners.png).
+   A layer fixed to the screen, so while you scroll the lilies stay softly in the
+   top-left and bottom-right corners and the content slides over them.
+   The picture has a white background; "multiply" blends that white into the
+   ivory page colour, so only the flowers show. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-color: var(--lx-ivory);
+  background-image: url("../img/lily-corners.png");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-blend-mode: multiply;
+  opacity: 0.85;          /* a little lighter so text on top stays easy to read */
+  pointer-events: none;   /* never blocks clicks */
+}
+
+[lang="ar"] { font-family: var(--lx-arabic); }
+
+/* ---------- 2. Header + side menu ---------- */
+.lx-header {
+  position: sticky;
+  top: 0;
+  z-index: 300;
+  background: var(--lx-ivory);
+  border-bottom: 1px solid var(--lx-line);
+}
+
+.lx-header-bar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 12px clamp(14px, 3vw, 32px);
+}
+
+.lx-menu-btn {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.lx-menu-btn span {
+  display: block;
+  width: 22px;
+  height: 2px;
+  background: var(--lx-ink);
+}
+
+/* style.css gives every <button> a pink hover and a little jump: switch that off for the header & menu buttons */
+.lx-menu-btn, .lx-close-btn, .lx-text-btn, .lx-currency .curr-btn {
+  box-shadow: none;
+  transform: none;
+}
+.lx-menu-btn:hover, .lx-close-btn:hover, .lx-text-btn:hover {
+  background: none;
+  border-color: transparent;
+  transform: none;
+}
+.lx-currency .curr-btn:hover {
+  background: var(--lx-blush);
+  border-color: transparent;
+  color: var(--lx-rose);
+  transform: none;
+}
+.lx-currency .curr-btn.active:hover {
+  background: var(--lx-rose);
+  color: var(--lx-blush);
+}
+
+/* Logo: "3a2belkon" on top, "عقبالكن · LEBANON" small underneath (like the original design) */
+.lx-logo {
+  display: inline-flex;
+  flex-direction: column;
+  line-height: 1;
+  text-decoration: none;
+  color: var(--lx-rose);
+}
+.lx-logo-latin {
+  font-family: var(--lx-serif);
+  font-weight: 700;
+  font-size: 1.75rem;
+  letter-spacing: 0.02em;
+}
+.lx-logo-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  color: var(--lx-gold-deep);
+}
+.lx-logo-arabic {
+  font-size: 0.95rem;
+  letter-spacing: 0;
+  color: var(--lx-gold-deep);
+}
+
+.lx-header-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.lx-header-right .header-auth-slot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.lx-currency {
+  display: inline-flex;
+  border: 1px solid var(--lx-line);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.lx-currency .curr-btn {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--lx-stone);
+  font: 500 0.82rem var(--lx-sans);
+  cursor: pointer;
+}
+.lx-currency .curr-btn.active {
+  background: var(--lx-rose);
+  color: var(--lx-blush);
+}
+
+/* Side menu */
+.lx-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  background: rgba(74, 52, 51, 0.35);
+  opacity: 0;
+  transition: opacity .25s ease;
+}
+.lx-drawer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 401;
+  width: min(360px, 88vw);
+  overflow-y: auto;
+  background: var(--lx-ivory);
+  transform: translateX(-100%);
+  transition: transform .25s ease;
+  padding: 0 0 24px;
+}
+.lx-menu-open .lx-drawer { transform: translateX(0); }
+.lx-menu-open .lx-drawer-backdrop { opacity: 1; }
+
+.lx-drawer-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--lx-line);
+  color: var(--lx-rose);
+}
+.lx-close-btn {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  font-size: 2rem;
+  line-height: 1;
+  color: var(--lx-ink);
+  cursor: pointer;
+}
+.lx-drawer-label {
+  margin: 22px 24px 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--lx-gold-deep);
+}
+.lx-lock-note {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+  color: var(--lx-stone);
+}
+.lx-drawer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lx-drawer-list a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--lx-line);
+  color: var(--lx-ink);
+  text-decoration: none;
+  font-size: 1.02rem;
+}
+.lx-drawer-list a:hover { background: var(--lx-blush); color: var(--lx-rose); }
+.lx-drawer-list a::after { content: "›"; font-size: 1.3rem; color: var(--lx-stone); }
+.lx-lock { font-size: 0.8rem; opacity: .6; margin-left: auto; margin-right: 10px; }
+
+.lx-drawer-account {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 18px;
+  padding: 0 24px;
+}
+.lx-drawer-account a,
+.lx-text-btn {
+  padding: 10px 0;
+  color: var(--lx-rose);
+  font: 600 1rem var(--lx-sans);
+  text-decoration: none;
+  background: none;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* ---------- 3. Buttons ---------- */
+.lx-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 22px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font: 600 0.95rem var(--lx-sans);
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background .2s ease, color .2s ease;
+}
+.lx-btn:hover { border-color: transparent; transform: none; }
+.lx-btn-dark      { background: var(--lx-ink); color: var(--lx-blush); }
+.lx-btn-dark:hover { background: var(--lx-cocoa); }
+.lx-btn-rose  { background: var(--lx-rose); color: var(--lx-blush); }
+.lx-btn-rose:hover { background: var(--lx-cocoa); }
+.lx-btn-blush     { background: var(--lx-blush); color: var(--lx-rose); }
+.lx-btn-blush:hover { background: #fff; }
+
+.lx-link-btn {
+  color: var(--lx-rose);
+  font-weight: 600;
+  text-decoration: none;
+  border-bottom: 1px solid var(--lx-gold);
+}
+.lx-link-light {
+  color: var(--lx-blush);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  font-weight: 500;
+}
+
+/* ---------- 4. Home page ---------- */
+/* style.css boxes <main> into a 1140px column with padding; the home page goes edge to edge */
+.lx-home #mainContent {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Hero: dark gradient on top of the photo so the text is readable.
+   It shows static/img/hero.jpg if you add it, otherwise the existing venue photo. */
+.lx-hero {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-height: min(86vh, 760px);
+  padding: clamp(32px, 6vw, 80px) clamp(16px, 5vw, 64px);
+  background-color: var(--lx-cocoa);
+  background-image:
+    linear-gradient(180deg, rgba(74, 52, 51, 0.10) 0%, rgba(74, 52, 51, 0.30) 45%, rgba(74, 52, 51, 0.78) 100%),
+    url("../img/hero.jpg"),
+    url("../lebanese_venue.jpg");
+  background-size: cover;
+  background-position: center;
+  color: var(--lx-blush);
+}
+.lx-hero-inner {
+  max-width: 760px;
+  margin: 0 auto;
+  text-align: center;
+}
+.lx-hero-arabic {
+  margin: 0 0 4px;
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
+  color: #fff;
+  text-shadow: 0 2px 14px rgba(74, 52, 51, 0.75);
+}
+.lx-hero h1 {
+  margin: 0 0 16px;
+  font-family: var(--lx-serif);
+  font-weight: 600;
+  font-size: clamp(2.4rem, 6vw, 4.4rem);
+  line-height: 1.04;
+  color: #fff;
+}
+.lx-hero h1 em { font-style: italic; font-weight: 500; color: var(--lx-blush); }
+.lx-hero-lead {
+  max-width: 600px;
+  margin: 0 auto 26px;
+  font-size: 1.08rem;
+  line-height: 1.6;
+  color: rgba(255, 251, 248, 0.95);
+}
+
+.lx-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+  max-width: 640px;
+  margin: 0 auto 22px;
+  padding: 10px;
+  background: rgba(255, 251, 248, 0.96);
+  border-radius: 14px;
+  box-shadow: var(--shadow-lg);
+}
+.lx-search-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 10px;
+  text-align: left;
+  color: var(--lx-stone);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.lx-search-field select {
+  min-height: 34px;
+  border: 0;
+  background: transparent;
+  color: var(--lx-ink);
+  font: 500 1rem var(--lx-sans);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.lx-search .lx-btn-blush { background: var(--lx-rose); color: var(--lx-blush); }
+
+.lx-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+}
+
+/* Sections */
+.lx-section {
+  padding: clamp(48px, 7vw, 96px) clamp(16px, 5vw, 64px);
+}
+.lx-section-head {
+  max-width: 680px;
+  margin: 0 auto 36px;
+  text-align: center;
+}
+.lx-section-head h2 {
+  margin: 6px 0 10px;
+  font-family: var(--lx-serif);
+  font-weight: 600;
+  font-size: clamp(2rem, 4vw, 2.9rem);
+  line-height: 1.1;
+  color: var(--lx-cocoa);
+}
+.lx-section-head p { color: var(--lx-stone); margin: 0; }
+.lx-eyebrow {
+  font-size: 0.78rem !important;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--lx-gold-deep) !important;
+}
+.lx-eyebrow::after {
+  content: "";
+  display: block;
+  width: 48px;
+  height: 1px;
+  margin: 10px auto 0;
+  background: var(--lx-gold);
+}
+
+/* Category cards */
+.lx-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+  max-width: 1240px;
+  margin: 0 auto;
+}
+.lx-card {
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border: 1px solid var(--lx-line);
+  border-radius: 6px;
+  overflow: hidden;
+  text-decoration: none;
+  color: var(--lx-ink);
+  transition: transform .25s ease, box-shadow .25s ease;
+}
+.lx-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-md); }
+.lx-card-img {
+  display: block;
+  aspect-ratio: 4 / 5;
+  background-size: cover;
+  background-position: center;
+}
+.lx-card-body { display: flex; flex-direction: column; gap: 4px; padding: 16px 18px 20px; }
+.lx-card-title { font-family: var(--lx-serif); font-size: 1.6rem; font-weight: 600; color: var(--lx-cocoa); }
+.lx-card-sub { color: var(--lx-stone); font-size: 0.92rem; }
+.lx-card-count { margin-top: 8px; color: var(--lx-rose); font-weight: 600; font-size: 0.9rem; }
+
+/* Photo slots. Each one uses a photo from static/img/ if it exists,
+   otherwise a burgundy panel with the Arabic pattern (never a broken image). */
+.lx-img-venue        { background-image: url("../lebanese_venue.jpg"); }
+.lx-img-traiteur     { background-image: url("../img/traiteur.jpg"), var(--lx-pattern), linear-gradient(160deg, #F3DAD5, #E2BDB8); }
+.lx-img-photographer { background-image: url("../img/photographer.jpg"), var(--lx-pattern), linear-gradient(160deg, #DDE2D3, #B9C2AA); }
+.lx-img-zaffe        { background-image: url("../img/zaffe.jpg"), var(--lx-pattern), linear-gradient(160deg, #F2E3C9, #DCC08E); }
+/* "span." makes these win over the plain "background-size: cover" on the cards */
+span.lx-img-traiteur, span.lx-img-photographer, span.lx-img-zaffe {
+  background-size: cover, 56px 56px, cover;
+  background-repeat: no-repeat, repeat, no-repeat;
+}
+
+/* Planning tools */
+.lx-tools {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  max-width: 1140px;
+  margin: 0 auto;
+  background: var(--lx-line);
+  border: 1px solid var(--lx-line);
+}
+.lx-tool {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 28px 26px;
+  background: var(--lx-ivory);
+  text-decoration: none;
+  color: var(--lx-ink);
+  transition: background .2s ease;
+}
+.lx-tool:hover { background: #fff; }
+.lx-tool-title { font-family: var(--lx-serif); font-size: 1.5rem; font-weight: 600; color: var(--lx-cocoa); }
+.lx-tool-text { color: var(--lx-stone); line-height: 1.55; }
+.lx-tool-cta { margin-top: auto; padding-top: 8px; color: var(--lx-rose); font-weight: 600; font-size: 0.9rem; }
+
+/* Steps */
+.lx-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px;
+  max-width: 1040px;
+  margin: 0 auto 32px;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+.lx-steps li { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.lx-step-num {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin-bottom: 6px;
+  border: 1px solid var(--lx-gold);
+  border-radius: 50%;
+  font-family: var(--lx-serif);
+  font-size: 1.3rem;
+  color: var(--lx-gold-deep);
+}
+.lx-steps strong { font-family: var(--lx-serif); font-size: 1.6rem; color: var(--lx-cocoa); }
+.lx-steps span:last-child { color: var(--lx-stone); max-width: 300px; }
+.lx-center { text-align: center; }
+
+/* ---------- 5. Footer ---------- */
+.lx-footer {
+  padding: 56px clamp(16px, 5vw, 64px) 28px;
+  background-color: var(--lx-cocoa);
+  background-image: var(--lx-pattern);
+  color: rgba(255, 251, 248, 0.88);
+}
+.lx-footer-inner {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 32px;
+  max-width: 1140px;
+  margin: 0 auto;
+}
+.lx-footer .lx-logo-latin { color: var(--lx-blush); }
+.lx-footer .lx-logo-arabic { color: var(--lx-gold); margin-left: 10px; }
+.lx-footer-title {
+  margin: 0 0 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--lx-gold);
+}
+.lx-footer a { display: block; padding: 4px 0; color: var(--lx-blush); text-decoration: none; }
+.lx-footer a:hover { color: var(--lx-gold); }
+.lx-footer-legal {
+  max-width: 1140px;
+  margin: 36px auto 0;
+  padding-top: 18px;
+  border-top: 1px solid rgba(201, 164, 92, 0.4);
+  font-size: 0.85rem;
+}
+
+/* ---------- 6. Phones & tablets ---------- */
+@media (max-width: 960px) {
+  .lx-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lx-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  .lx-logo-sub { font-size: 0.6rem; }
+  .lx-logo-latin { font-size: 1.45rem; }
+  .lx-header-right .lx-currency { display: none; }   /* currency moves into the dashboard pages on phones */
+  .lx-header-right .lx-btn { min-height: 38px; padding: 0 14px; font-size: 0.85rem; }
+  .lx-search { grid-template-columns: 1fr; }
+  .lx-tools, .lx-steps, .lx-footer-inner { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-drawer, .lx-drawer-backdrop, .lx-card, .lx-btn { transition: none; }
+}

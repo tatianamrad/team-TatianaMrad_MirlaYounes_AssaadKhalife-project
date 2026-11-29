@@ -1,79 +1,132 @@
 {% extends "base.html" %}
-{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='index.css') }}" />{% endblock %}
-
-{% block nav_items %}
-  <li><a href="{{ url_for('public.home') }}" class="nav-btn active" aria-current="page">Home</a></li>
-  <li><a href="{{ url_for('public.venues_map') }}" class="nav-btn">Browse Venues</a></li>
-  <li><a href="{{ url_for('public.services_directory') }}" class="nav-btn">Vendors</a></li>
-  <li><a href="{{ url_for('planning.couple_dashboard') }}" class="nav-btn">Planning Dashboard</a></li>
-{% endblock %}
+{% block title %}3a2belkon · عقبالكن — Plan your Lebanese wedding{% endblock %}
+{% block body_attrs %} class="lx-home"{% endblock %}
 
 {% block content %}
-<section class="hero" aria-labelledby="heroHeading">
-  <div class="hero-copy">
-    <span class="spaced-caps">Lebanese Wedding Discovery &amp; Planning</span>
-    <h1 class="hero-heading" id="heroHeading">Where Lebanese Celebrations <em>Find Their Setting</em></h1>
-    <p class="hero-lead">
-      <strong>3a2belkon (عقْبَالْكُن)</strong> connects couples across Lebanon with venues, along with contracted <strong>Traiteur, Photographer &amp; Zaffe</strong> matching, and an RSVP dashboard.
+{% set boot = page_bootstrap if page_bootstrap is defined else {} %}
+{% set providers = boot.get('providers', []) %}
+{% set signed_in = current_user is defined and current_user and current_user.wedding %}
+{% set traiteurs = providers | selectattr('cat', 'equalto', 'traiteur') | list %}
+{% set photographers = providers | selectattr('cat', 'equalto', 'photographer') | list %}
+{% set zaffes = providers | selectattr('cat', 'equalto', 'zaffe') | list %}
+
+{# ---------- 1. HERO: full-width wedding photo ---------- #}
+<section class="lx-hero" aria-labelledby="heroTitle">
+  <div class="lx-hero-inner">
+    <p class="lx-hero-arabic" lang="ar">عقبالكن</p>
+    <h1 id="heroTitle">Your Lebanese wedding,<br /><em>planned with grace.</em></h1>
+    <p class="lx-hero-lead">
+      Discover venues across Lebanon, see which traiteurs, photographers and Zaffe troupes they work with,
+      check open dates, and plan everything in one place.
     </p>
 
-    <form class="hero-search" id="heroForm" method="get" action="{{ url_for('public.venues_map') }}" aria-label="Wedding search">
-      <div class="hero-shell">
-        <span id="heroChips"></span>
-        <label for="heroInput" class="sr-only">Build a venue search or type search terms</label>
-        <input type="search" id="heroInput" autocomplete="off" placeholder="Pick Region, Vendor, Guests, Price, then keep adding..." />
-      </div>
-      <button type="submit" class="btn-cedar">Search Map ➔</button>
-      <div class="hero-suggest" id="heroSuggest"></div>
+    {# Search: where + what. Works without JavaScript (goes to /venues); site.js sends vendor searches to /services. #}
+    <form class="lx-search" id="lxSearch" method="get" action="{{ url_for('public.venues_directory') }}">
+      <label class="lx-search-field">
+        <span>Where</span>
+        <select name="region">
+          <option value="">All of Lebanon</option>
+          {% for r in ['Beirut', 'Mount Lebanon', 'Keserwan', 'Byblos', 'Batroun'] %}
+          <option value="{{ r }}">{{ r }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="lx-search-field">
+        <span>Looking for</span>
+        <select name="looking_for">
+          <option value="venues">Venues</option>
+          <option value="traiteur">Traiteurs</option>
+          <option value="photographer">Photographers</option>
+          <option value="zaffe">Zaffe &amp; Dabke</option>
+        </select>
+      </label>
+      <button type="submit" class="lx-btn lx-btn-blush">Search</button>
     </form>
 
-    <div class="hero-actions">
-      <a href="{{ url_for('public.venues_map') }}" class="btn-cedar">Explore Venues on Map</a>
-      <a href="{{ url_for('public.services_directory') }}" class="btn-ghost">Browse Approved Vendors</a>
-      <a href="{{ url_for('planning.couple_dashboard') }}" class="btn-ghost" id="heroPlanBtn">Start Planning</a>
+    <div class="lx-hero-actions">
+      {% if signed_in %}
+        <a href="{{ url_for('planning.couple_dashboard') }}" class="lx-btn lx-btn-rose">Open my dashboard</a>
+      {% else %}
+        <a href="{{ url_for('auth.auth_page', mode='register') }}" class="lx-btn lx-btn-rose">Start planning — it's free</a>
+      {% endif %}
+      <a href="{{ url_for('public.venues_map') }}" class="lx-link-light">View venues on the map</a>
     </div>
   </div>
-
-  <figure class="hero-figure">
-    <img src="{{ url_for('static', filename='lebanese_venue.jpg') }}" />
-  </figure>
 </section>
 
-<section class="gateway-band" aria-labelledby="gatewayHeading">
-  <div class="section">
-    <header class="section-head">
-      <h2 id="gatewayHeading">Everything for Your Lebanese Celebration</h2>
-      <p>Discover venues, message approved vendors, and organize every detail of your wedding.</p>
-    </header>
+{# ---------- 2. YOUR WEDDING TEAM: the 4 categories from the proposal ---------- #}
+<section class="lx-section" aria-labelledby="teamTitle">
+  <header class="lx-section-head">
+    <p class="lx-eyebrow">Your wedding team</p>
+    <h2 id="teamTitle">Everything you need, contracted and approved</h2>
+    <p>Many Lebanese venues only allow vendors from their approved list. We show you who works where.</p>
+  </header>
 
-    <div class="gateway-grid">
-      <article class="gateway-card">
-        <h3>Explore Venues &amp; Availability</h3>
-        <p>Browse wedding venues on the interactive map and check their available dates.</p>
-        <div class="btn-row">
-          <a href="{{ url_for('public.venues_map') }}" class="btn-cedar">Open Venue Map</a>
-          <a href="{{ url_for('public.venues_directory') }}" class="btn-ghost">Venue List</a>
-        </div>
-      </article>
-
-      <article class="gateway-card">
-        <h3>Connect With Trusted Vendors</h3>
-        <p>Compare Traiteurs, Photographers and Zaffe troupes, see which estates they work with, and message them directly.</p>
-        <div class="btn-row">
-          <a href="{{ url_for('public.services_directory') }}" class="btn-cedar">Browse Vendors</a>
-        </div>
-      </article>
-
-      <article class="gateway-card">
-        <h3>Organize Your Wedding</h3>
-        <p>Shortlists, guest headcounts, USD/LBP budgeting, vendor messages and the AI concierge in one place.</p>
-        <div class="btn-row">
-          <a href="{{ url_for('planning.couple_dashboard') }}" class="btn-cedar">Open Planning Dashboard</a>
-        </div>
-      </article>
-    </div>
+  <div class="lx-cards">
+    {% set cards = [
+      ('Venues', 'Hotels, châteaux, gardens and seaside terraces', boot.get('venueCount', 0), 'venues', url_for('public.venues_directory'), 'venue'),
+      ('Traiteurs', 'Caterers approved by each venue', traiteurs | length, 'traiteurs', url_for('public.services_directory', category='traiteur'), 'traiteur'),
+      ('Photographers', 'Photo and film teams', photographers | length, 'photographers', url_for('public.services_directory', category='photographer'), 'photographer'),
+      ('Zaffe &amp; Dabke', 'Troupes for your grand entrance', zaffes | length, 'troupes', url_for('public.services_directory', category='zaffe'), 'zaffe'),
+    ] %}
+    {% for title, sub, count, unit, href, img in cards %}
+    <a class="lx-card" href="{{ href }}">
+      <span class="lx-card-img lx-img-{{ img }}" role="img" aria-label="{{ title | striptags }}"></span>
+      <span class="lx-card-body">
+        <span class="lx-card-title">{{ title | safe }}</span>
+        <span class="lx-card-sub">{{ sub }}</span>
+        <span class="lx-card-count">{{ count }} {{ unit }} &rarr;</span>
+      </span>
+    </a>
+    {% endfor %}
   </div>
+</section>
+
+{# ---------- 3. PLANNING TOOLS: need a free account ---------- #}
+<section class="lx-section" aria-labelledby="toolsTitle">
+  <header class="lx-section-head">
+    <p class="lx-eyebrow">Plan in one place</p>
+    <h2 id="toolsTitle">Your planning tools</h2>
+    {% if not signed_in %}<p>Create a free account (email or Google) to use these.</p>{% endif %}
+  </header>
+
+  <div class="lx-tools">
+    {% set tools = [
+      ('Guest list &amp; RSVP', 'Add guests, share one private RSVP link, and see live headcounts and dietary notes for your traiteur.', 'guests'),
+      ('Budget in USD &amp; LBP', 'Track every expense, estimate vs actual, and which deposits are paid.', 'budget'),
+      ('Venue dates', 'See booked dates on each venue’s calendar and request an open one.', 'bookings'),
+      ('Vendor requests', 'Send booking requests to traiteurs, photographers and Zaffe troupes and track their status.', 'bookings'),
+      ('Venue shortlist', 'Save venues you love, or add a family property that isn’t listed.', 'shortlist'),
+      ('AI wedding assistant', 'Ask about timelines, etiquette and budgeting. Your guests’ details are never shared.', ''),
+    ] %}
+    {% for title, text, tab in tools %}
+      {% set target = '/dashboard' ~ ('?tab=' ~ tab if tab else '') %}
+      <a class="lx-tool" href="{{ target if signed_in else url_for('auth.auth_page', mode='register', next=target) }}">
+        <span class="lx-tool-title">{{ title | safe }}</span>
+        <span class="lx-tool-text">{{ text }}</span>
+        <span class="lx-tool-cta">{{ 'Open' if signed_in else 'Sign up to use' }} &rarr;</span>
+      </a>
+    {% endfor %}
+  </div>
+</section>
+
+{# ---------- 4. HOW IT WORKS ---------- #}
+<section class="lx-section" aria-labelledby="howTitle">
+  <header class="lx-section-head">
+    <p class="lx-eyebrow">How it works</p>
+    <h2 id="howTitle">Three steps to your day</h2>
+  </header>
+  <ol class="lx-steps">
+    <li><span class="lx-step-num">I</span><strong>Discover</strong><span>Search venues by region and filter by the traiteur, photographer and Zaffe you want.</span></li>
+    <li><span class="lx-step-num">II</span><strong>Reserve</strong><span>Check the availability calendar, request a date and send vendor requests.</span></li>
+    <li><span class="lx-step-num">III</span><strong>Celebrate</strong><span>Invite guests with your RSVP link and keep your budget on track.</span></li>
+  </ol>
+  {% if not signed_in %}
+  <p class="lx-center"><a href="{{ url_for('auth.auth_page', mode='register') }}" class="lx-btn lx-btn-rose">Create your free account</a></p>
+  {% endif %}
 </section>
 {% endblock %}
 
-{% block extra_js %}<script src="{{ url_for('static', filename='js/index.js') }}"></script>{% endblock %}
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/home.js') }}"></script>
+{% endblock %}

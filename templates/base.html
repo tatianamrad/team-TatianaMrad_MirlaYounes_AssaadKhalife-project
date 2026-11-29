@@ -3,10 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{% block title %}3a2belkon (عقْبَالْكُن) — Lebanese Wedding Venues &amp; Planning Atelier{% endblock %}</title>
+  <title>{% block title %}3a2belkon · عقبالكن — Lebanese Wedding Planning{% endblock %}</title>
+
+  {# Fonts: Cormorant Garamond (headings), Jost (text), Amiri (Arabic) #}
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Jost:wght@400;500;600&display=swap" />
+
+  {# style.css keeps the other pages (dashboard, map, auth...) working; theme.css re-colours everything #}
   {% block base_stylesheet %}
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
   {% endblock %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}" />
   {% block extra_css %}{% endblock %}
 </head>
 <body{% block body_attrs %}{% endblock %}>
@@ -14,38 +22,92 @@
   <a href="#mainContent" class="skip-link">Skip to main content</a>
   {% endblock %}
 
+  {# Values used by the header on every page #}
+  {% set boot = page_bootstrap if page_bootstrap is defined else {} %}
+  {% set csrf = boot.get('csrfToken', '') %}
+  {% set currency = boot.get('currency', 'USD') %}
+  {% set signed_in = current_user is defined and current_user and current_user.wedding %}
+
   {% block header %}
-  <header class="site-header">
-    <div class="top-bar">
-      <a href="{{ url_for('public.home') }}" class="brand-crest">
-        <span class="brand-titles">
-          <span class="brand-title-main">3a2belkon</span>
-          <span class="brand-title-sub">عقْبَالْكُن · LEBANON</span>
-        </span>
+  <header class="lx-header">
+    <div class="lx-header-bar">
+      <button type="button" class="lx-menu-btn" id="lxMenuBtn" aria-controls="lxDrawer" aria-expanded="false" aria-label="Open menu">
+        <span></span><span></span><span></span>
+      </button>
+
+      <a href="{{ url_for('public.home') }}" class="lx-logo" aria-label="3a2belkon home">
+        <span class="lx-logo-latin">3a2belkon</span>
+        <span class="lx-logo-sub"><span class="lx-logo-arabic" lang="ar">عقبالكن</span> · LEBANON</span>
       </a>
 
-      <nav aria-label="Primary navigation">
-        <ul class="nav-links">
-          {% block nav_items %}
-          <li><a href="{{ url_for('public.home') }}" class="nav-btn">Home</a></li>
-          <li><a href="{{ url_for('public.venues_map') }}" class="nav-btn">Browse Venues</a></li>
-          <li><a href="{{ url_for('public.services_directory') }}" class="nav-btn">Vendors</a></li>
-          <li><a href="{{ url_for('planning.couple_dashboard') }}" class="nav-btn">Planning Dashboard</a></li>
-          {% endblock %}
-        </ul>
-      </nav>
-
-      <div class="header-right">
+      <div class="lx-header-right">
         {% block header_right %}
-        <div class="currency-switch" role="group" aria-label="Display currency">
-          <button type="button" class="curr-btn active" data-curr="USD">$ USD</button>
-          <button type="button" class="curr-btn" data-curr="LBP">LBP ل.ل.</button>
+        <div class="lx-currency" role="group" aria-label="Display currency">
+          <button type="button" class="curr-btn {{ 'active' if currency == 'USD' }}" data-curr="USD">USD</button>
+          <button type="button" class="curr-btn {{ 'active' if currency == 'LBP' }}" data-curr="LBP">LBP</button>
         </div>
-        <div class="header-auth-slot" id="headerAccountSlot"></div>
+        <div class="header-auth-slot" id="headerAccountSlot">
+          {% if signed_in %}
+            <a href="{{ url_for('planning.couple_dashboard') }}" class="lx-link-btn">{{ current_user.wedding.couple_names }}</a>
+          {% else %}
+            <a href="{{ url_for('auth.auth_page', mode='login') }}" class="lx-btn lx-btn-dark">Log in</a>
+            <a href="{{ url_for('auth.auth_page', mode='register') }}" class="lx-btn lx-btn-rose">Sign up</a>
+          {% endif %}
+        </div>
         {% endblock %}
       </div>
     </div>
   </header>
+
+  {# Side menu (opens with the ☰ button) #}
+  <div class="lx-drawer-backdrop" id="lxBackdrop" hidden></div>
+  <aside class="lx-drawer" id="lxDrawer" aria-label="Main menu" hidden>
+    <div class="lx-drawer-head">
+      <button type="button" class="lx-close-btn" id="lxCloseBtn" aria-label="Close menu">&times;</button>
+      <span class="lx-logo-latin">3a2belkon</span>
+    </div>
+
+    <nav aria-label="Primary navigation">
+      <p class="lx-drawer-label">Explore</p>
+      <ul class="lx-drawer-list">
+        {% block nav_items %}
+        <li><a href="{{ url_for('public.home') }}">Home</a></li>
+        <li><a href="{{ url_for('public.venues_directory') }}">Venues</a></li>
+        <li><a href="{{ url_for('public.venues_map') }}">Venue map &amp; availability</a></li>
+        <li><a href="{{ url_for('public.services_directory', category='traiteur') }}">Traiteurs</a></li>
+        <li><a href="{{ url_for('public.services_directory', category='photographer') }}">Photographers</a></li>
+        <li><a href="{{ url_for('public.services_directory', category='zaffe') }}">Zaffe &amp; Dabke troupes</a></li>
+        {% endblock %}
+      </ul>
+
+      <p class="lx-drawer-label">Plan your wedding {% if not signed_in %}<span class="lx-lock-note">· free account</span>{% endif %}</p>
+      <ul class="lx-drawer-list">
+        {% for label, tab in [('Planning dashboard', ''), ('Venue shortlist', 'shortlist'), ('Guest list &amp; RSVP', 'guests'), ('Budget (USD / LBP)', 'budget'), ('Venue &amp; vendor bookings', 'bookings')] %}
+          {% set target = '/dashboard' ~ ('?tab=' ~ tab if tab else '') %}
+          <li>
+            <a href="{{ target if signed_in else url_for('auth.auth_page', mode='register', next=target) }}">
+              {{ label | safe }}{% if not signed_in %} <span class="lx-lock" aria-label="Sign up needed">&#128274;</span>{% endif %}
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    </nav>
+
+    <div class="lx-drawer-account">
+      {% if signed_in %}
+        <a href="{{ url_for('auth.profile_page') }}">My profile</a>
+        {% if csrf %}
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf }}" />
+          <button type="submit" class="lx-text-btn">Sign out</button>
+        </form>
+        {% endif %}
+      {% else %}
+        <a href="{{ url_for('auth.auth_page', mode='login') }}">Log in</a>
+        <a href="{{ url_for('auth.auth_page', mode='register') }}">Sign up</a>
+      {% endif %}
+    </div>
+  </aside>
   {% endblock %}
 
   <main id="mainContent">
@@ -53,9 +115,27 @@
   </main>
 
   {% block footer %}
-  <footer class="site-footer">
-    <p style="font-family:var(--font-display); font-size:1.1rem; color:var(--text); margin-bottom:4px;">3a2belkon · عقْبَالْكُن</p>
-    <p><small>{% block footer_note %}Lebanese Wedding Venues, Trusted Vendors &amp; Couple Planning Atelier{% endblock %}</small></p>
+  <footer class="lx-footer">
+    <div class="lx-footer-inner">
+      <div class="lx-footer-brand">
+        <span class="lx-logo-latin">3a2belkon</span>
+        <span class="lx-logo-arabic" lang="ar">عقبالكن</span>
+        <p>{% block footer_note %}Lebanese venues, contracted vendors and wedding planning in one place.{% endblock %}</p>
+      </div>
+      <div>
+        <p class="lx-footer-title">Explore</p>
+        <a href="{{ url_for('public.venues_directory') }}">Venues</a>
+        <a href="{{ url_for('public.venues_map') }}">Venue map</a>
+        <a href="{{ url_for('public.services_directory') }}">Vendors</a>
+      </div>
+      <div>
+        <p class="lx-footer-title">Plan</p>
+        <a href="{{ url_for('planning.couple_dashboard') }}">Dashboard</a>
+        <a href="{{ url_for('planning.couple_dashboard', tab='guests') }}">Guest list &amp; RSVP</a>
+        <a href="{{ url_for('planning.couple_dashboard', tab='budget') }}">Budget</a>
+      </div>
+    </div>
+    <p class="lx-footer-legal">Dates and prices are confirmed directly with each venue and vendor. 3a2belkon takes no online payments.</p>
   </footer>
   {% endblock %}
 
@@ -70,6 +150,7 @@
   {% endif %}
   {% endblock %}
 
+  <script src="{{ url_for('static', filename='js/site.js') }}"></script>
   {% block extra_js %}{% endblock %}
 </body>
 </html>
