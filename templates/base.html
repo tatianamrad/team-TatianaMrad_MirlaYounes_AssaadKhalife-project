@@ -25,7 +25,7 @@
   {# Values used by the header on every page #}
   {% set boot = page_bootstrap if page_bootstrap is defined else {} %}
   {% set csrf = boot.get('csrfToken', '') %}
-  {% set currency = boot.get('currency', 'USD') %}
+ 
   {% set signed_in = current_user is defined and current_user and current_user.wedding %}
 
   {% block header %}
@@ -42,13 +42,14 @@
 
       <div class="lx-header-right">
         {% block header_right %}
-        <div class="lx-currency" role="group" aria-label="Display currency">
-          <button type="button" class="curr-btn {{ 'active' if currency == 'USD' }}" data-curr="USD">USD</button>
-          <button type="button" class="curr-btn {{ 'active' if currency == 'LBP' }}" data-curr="LBP">LBP</button>
-        </div>
+        
         <div class="header-auth-slot" id="headerAccountSlot">
           {% if signed_in %}
-            <a href="{{ url_for('planning.couple_dashboard') }}" class="lx-link-btn">{{ current_user.wedding.couple_names }}</a>
+                     {% set name_parts = current_user.wedding.couple_names.replace('&', ' ').replace('+', ' ').split() %}
+            <a href="{{ url_for('planning.couple_dashboard') }}" class="lx-account">
+              <span class="lx-avatar" aria-hidden="true">{{ ((name_parts[0][0] if name_parts else '3') ~ (name_parts[1][0] if name_parts|length > 1 else '')) | upper }}</span>
+              <span class="lx-link-btn">{{ current_user.wedding.couple_names }}</span>
+            </a>
           {% else %}
             <a href="{{ url_for('auth.auth_page', mode='login') }}" class="lx-btn lx-btn-dark">Log in</a>
             <a href="{{ url_for('auth.auth_page', mode='register') }}" class="lx-btn lx-btn-rose">Sign up</a>

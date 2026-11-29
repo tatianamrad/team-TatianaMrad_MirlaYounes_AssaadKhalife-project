@@ -122,7 +122,7 @@ body::before {
 }
 
 /* style.css gives every <button> a pink hover and a little jump: switch that off for the header & menu buttons */
-.lx-menu-btn, .lx-close-btn, .lx-text-btn, .lx-currency .curr-btn {
+.lx-menu-btn, .lx-close-btn, .lx-text-btn{
   box-shadow: none;
   transform: none;
 }
@@ -131,16 +131,7 @@ body::before {
   border-color: transparent;
   transform: none;
 }
-.lx-currency .curr-btn:hover {
-  background: var(--lx-blush);
-  border-color: transparent;
-  color: var(--lx-rose);
-  transform: none;
-}
-.lx-currency .curr-btn.active:hover {
-  background: var(--lx-rose);
-  color: var(--lx-blush);
-}
+
 
 /* Logo: "3a2belkon" on top, "عقبالكن · LEBANON" small underneath (like the original design) */
 .lx-logo {
@@ -184,27 +175,25 @@ body::before {
   gap: 10px;
 }
 
-.lx-currency {
+/* Couple initials circle in the header ("Maya & Rami" -> MR) */
+.lx-account {
   display: inline-flex;
-  border: 1px solid var(--lx-line);
-  border-radius: 999px;
-  overflow: hidden;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
 }
-.lx-currency .curr-btn {
-  min-height: 36px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--lx-stone);
-  font: 500 0.82rem var(--lx-sans);
-  cursor: pointer;
+.lx-avatar {
+  display: grid;
+  place-items: center;          /* centres the letters */
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;           /* makes the square a circle */
+  background: var(--lx-blush);
+  border: 1px solid var(--lx-gold);
+  color: var(--lx-rose);
+  font: 600 0.85rem var(--lx-sans);
+  letter-spacing: 0.05em;
 }
-.lx-currency .curr-btn.active {
-  background: var(--lx-rose);
-  color: var(--lx-blush);
-}
-
 /* Side menu */
 .lx-drawer-backdrop {
   position: fixed;
@@ -605,7 +594,7 @@ span.lx-img-traiteur, span.lx-img-photographer, span.lx-img-zaffe {
 @media (max-width: 640px) {
   .lx-logo-sub { font-size: 0.6rem; }
   .lx-logo-latin { font-size: 1.45rem; }
-  .lx-header-right .lx-currency { display: none; }   /* currency moves into the dashboard pages on phones */
+ 
   .lx-header-right .lx-btn { min-height: 38px; padding: 0 14px; font-size: 0.85rem; }
   .lx-search { grid-template-columns: 1fr; }
   .lx-tools, .lx-steps, .lx-footer-inner { grid-template-columns: 1fr; }

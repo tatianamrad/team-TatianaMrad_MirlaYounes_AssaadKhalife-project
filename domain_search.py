@@ -12,6 +12,7 @@ Replaces rigid dropdown menus with a true domain-based search bar that understan
 """
 from decimal import Decimal
 import re
+import difflib
 from sqlalchemy import func, or_
 
 from models import ServiceProvider, VenueCatalog, VenueProvider, db
@@ -205,6 +206,22 @@ def execute_venue_domain_search(raw_q="", legacy_args=None, lbp_rate=89500, seri
                     "removeQuery": _remove_span(full_q, m.group(0)),
                 })
                 working = _remove_span(working, m.group(0))
+                break
+        # 6b. Typo-tolerant fallback: "jouneih" -> Keserwan, "bybloss" -> Byblos
+    if not matched_regions:
+        spelling_to_region = {s: region for region, syns in REGION_SYNONYMS.items() for s in syns}
+        for word in working.lower().split():
+            close = difflib.get_close_matches(word, spelling_to_region.keys(), n=1, cutoff=0.8)
+            if close:
+                region = spelling_to_region[close[0]]
+                matched_regions.append(region)
+                tokens.append({
+                    "kind": "Region",
+                    "label": region,
+                    "canonicalExpr": region,
+                    "removeQuery": _remove_span(full_q, word),
+                })
+                working = _remove_span(working, word)
                 break
 
     # 7. Match Architectural Settings (avoid consuming "Château" if followed by estate name like "Château Rweiss")
