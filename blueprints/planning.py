@@ -57,7 +57,7 @@ def normalize_phone(raw):
     elif digits.startswith("961"):
         digits = digits[3:]
     digits = digits.lstrip("0")
-    return f"+961 {digits}" if len(digits) in (7, 8) else None
+    return f"+961{digits}" if len(digits) in (7, 8) else None
 
 
 def _plus_ones(raw):
