@@ -1,7 +1,7 @@
 /*
  * static/js/home.js -- only on the home page (index.html).
  * 1. The search box: venues go to /venues, vendors go to /services.
- * 2. The USD / LBP buttons in the header.
+ * 
  */
 (function () {
   var boot = {};
@@ -25,23 +25,5 @@
     });
   }
 
-  // ---------- 2. currency switch ----------
-  // Saves the choice on the server (POST /preferences/currency), then reloads.
-  document.querySelectorAll(".lx-currency .curr-btn").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      fetch("/preferences/currency", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: {
-          "Content-Type": "application/json",
-          "Accept": "application/json",
-          "X-CSRFToken": boot.csrfToken || ""
-        },
-        body: JSON.stringify({ currency: btn.dataset.curr })
-      })
-        .then(function (res) { return res.json(); })
-        .then(function (data) { if (data.ok) window.location.reload(); })
-        .catch(function () { /* keep the page as it is if the server can't be reached */ });
-    });
-  });
+
 })();
