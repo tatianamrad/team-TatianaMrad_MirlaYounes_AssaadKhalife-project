@@ -197,10 +197,17 @@
     }
 
     /* ---------- Full-View Normal Slippy Map Stage (Mouse Drag + Wheel Zoom, 0 Arrows, 0 External Links) ---------- */
-    .fullmap-stage {
+        /* "#mainContent.fullmap-stage" (id + class) is stronger than style.css's "main, #mainContent" rule */
+    #mainContent.fullmap-stage {
       flex: 1;
       position: relative;
-      width: 100%;
+      width: auto;
+      max-width: none;                                     /* style.css limits every <main> to 1140px */
+      padding: 0;
+      margin: 14px clamp(12px, 2vw, 28px) clamp(12px, 2vw, 24px);   /* space around the map */
+      border: 1px solid var(--lx-line);
+      border-radius: 18px;                                 /* rounded corners like the rest of the site */
+      box-shadow: var(--shadow-md);
       overflow: clip;
       background: #DCE6EB;
       user-select: none;
@@ -217,23 +224,7 @@
       cursor: grabbing;
     }
     
-    /* "Hold Ctrl and scroll to zoom" message (shown by showZoomHint()) */
-    .map-zoom-hint {
-      position: absolute;
-      inset: 0;
-      z-index: 30;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: rgba(74, 52, 51, 0.35);
-      color: #FFFFFF;
-      font-size: 1.2rem;
-      font-weight: 600;
-      opacity: 0;                    /* invisible until it gets the "show" class */
-      pointer-events: none;          /* never blocks dragging or clicking the map */
-      transition: opacity 0.25s ease;
-    }
-    .map-zoom-hint.show { opacity: 1; }
+   
 
     .slippy-tiles-layer {
       position: absolute;
@@ -1350,8 +1341,17 @@
             surf.addEventListener("wheel", e => {
         // Only zoom when Ctrl is held (or Cmd on a Mac, or a trackpad pinch).
         // A normal scroll just shows a hint, so the map never zooms by accident.
-        if (!e.ctrlKey && !e.metaKey) {
-          showZoomHint();
+                if (!e.ctrlKey && !e.metaKey) {
+          // Normal scroll or two-finger swipe: MOVE the map (left, right, up, down)
+          e.preventDefault();
+          const step = e.deltaMode === 1 ? 16 : 1;          // some mice count in lines, not pixels
+          const z = Math.max(8, Math.min(17, Math.round(mapView.zoom)));
+          const centerPx = projectWebMercator(mapView.centerLat, mapView.centerLon, z);
+          const moved = unprojectWebMercator(centerPx.x + e.deltaX * step, centerPx.y + e.deltaY * step, z);
+          const clamped = clampLebanonBounds(moved.lat, moved.lon);
+          mapView.centerLat = clamped.lat;
+          mapView.centerLon = clamped.lon;
+          renderMapViewport();
           return;
         }
         e.preventDefault();   // stop the browser zooming the whole page on Ctrl + scroll
@@ -1514,7 +1514,7 @@
       if (mapView.listOpen) {
         setPullUpListOpen(false);
       }
-      if (shouldZoom && hasCoords(target)) {
+            if (shouldZoom && hasCoords(target)) {
         mapView.centerLat = Number(target.lat);
         mapView.centerLon = Number(target.lon);
         mapView.zoom = 13;
@@ -1533,7 +1533,7 @@
     function renderMapPins() {
       const list = getMapPointsForRole();
       const plottedList = list.filter(hasCoords);
-      const stage = document.getElementById("mainContent");
+      const stage = document.querySelector(".fullmap-stage");   // the map itself (base.html also has an id="mainContent")
       const w = stage.clientWidth || window.innerWidth || 1280;
       const h = stage.clientHeight || 700;
       const z = Math.max(8, Math.min(17, Math.round(mapView.zoom)));

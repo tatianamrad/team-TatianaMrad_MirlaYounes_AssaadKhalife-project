@@ -86,6 +86,9 @@ def auth_page():
             else None
         ),
     }
+        # Not signed in and creating an account: show the 3-step sign-up page
+    if mode == "register" and not couple_data:
+        return render_template("signup_steps.html", page_bootstrap=bootstrap)
     return render_template("auth.html", page_bootstrap=bootstrap)
 
 
@@ -166,8 +169,10 @@ def signup():
     budget_usd = (raw_budget / Decimal(str(rate))) if curr_choice == "LBP" else raw_budget
     budget_usd = max(Decimal("500.00"), budget_usd.quantize(Decimal("0.01")))
 
+        # "Mirla Younes" from step 2 of the sign-up; falls back to the couple names
+    account_name = str(payload.get("account_name", "")).strip()[:120] or couple_names
     user = User(
-        name=couple_names,
+        name=account_name,
         email=email,
         password_hash=generate_password_hash(str(payload.get("password", ""))),
         chat_count_today=0,
@@ -189,7 +194,7 @@ def signup():
     db.session.commit()
 
     session["user_id"] = user.id
-    flash(f"Welcome back, {user.wedding.couple_names}! Let's keep planning.", "welcome")
+    flash(f"Welcome to 3a2belkon, {user.wedding.couple_names}! Let's start planning.", "welcome")
     dest = _safe_internal_next(payload.get("next", ""), default="/dashboard")
     if wants_json():
         return jsonify({"ok": True, "redirectUrl": dest, "couple": serialize_couple_workspace(user)})
