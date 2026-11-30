@@ -12,16 +12,16 @@ Replaces rigid dropdown menus with a true domain-based search bar that understan
 """
 from decimal import Decimal
 import re
-import difflib
+import difflib  # for typo-tolerant matching of Lebanese region names
 from sqlalchemy import func, or_
 
 from models import ServiceProvider, VenueCatalog, VenueProvider, db
 
 REGION_SYNONYMS = {
-    "Keserwan": ["keserwan", "kesrouan", "chnaniir", "jounieh", "ghazir", "kfardebian"],
-    "Byblos": ["byblos", "jbeil", "halat", "amchit", "fghal"],
+    "Keserwan": ["keserwan", "kesrouan", "chnaniir","gounieh", "jounieh", "ghazir", "kfardebian"],
+    "Byblos": ["byblos", "jbeil","jbayl", "halat", "amchit", "fghal"],
     "Batroun": ["batroun", "bahsa", "smar jbeil", "kfifane", "thouma"],
-    "Beirut": ["beirut", "sursock", "achrafieh", "ashrafieh", "gemmayze", "downtown"],
+    "Beirut": ["beirut","bairout","bayrut","beyrut", "sursock", "achrafieh", "ashrafieh", "gemmayze", "downtown"],
     "Mount Lebanon": ["mount lebanon", "metn", "haut-metn", "beit mery", "broummana", "chouf", "deir el qamar"],
 }
 

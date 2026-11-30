@@ -24,14 +24,27 @@ app.currency = app.currency === "LBP" ? "LBP" : "USD";
 app.lbpRate = Number(app.lbpRate) || 89500;
 
 // ---------- calendar months ----------
-// The venue availability calendar on the map page (map.html) shows these months.
-// pad = how many empty boxes before day 1 (0 = the 1st is a Sunday).
-// July 1 2027 is a Thursday (4), Aug 1 a Sunday (0), Sep 1 a Wednesday (3).
-var months = [
-  { name: "July 2027", y: 2027, m: 7, days: 31, pad: 4 },
-  { name: "August 2027", y: 2027, m: 8, days: 31, pad: 0 },
-  { name: "September 2027", y: 2027, m: 9, days: 30, pad: 3 }
-];
+// The venue calendar (map.html) shows these months: this month + the next 23.
+// Built from today's date, so it never runs out.
+var months = (function () {
+  var names = ["January", "February", "March", "April", "May", "June",
+               "July", "August", "September", "October", "November", "December"];
+  var list = [];
+  var today = new Date();
+  for (var i = 0; i < 24; i++) {
+    var d = new Date(today.getFullYear(), today.getMonth() + i, 1);   // 1st of each month
+    var y = d.getFullYear();
+    var m = d.getMonth() + 1;                                          // 1 = January
+    list.push({
+      name: names[m - 1] + " " + y,                                    // "December 2026"
+      y: y,
+      m: m,
+      days: new Date(y, m, 0).getDate(),                               // 28, 29, 30 or 31
+      pad: d.getDay()                                                   // empty boxes before the 1st (0 = Sunday)
+    });
+  }
+  return list;
+})();
 
 // ---------- text safety ----------
 // Use for ANY text put inside innerHTML, so names like <b> can't break the page.
@@ -206,7 +219,7 @@ function renderHeaderAccountSlot(options) {
     '<a class="lx-link-btn" href="/dashboard">' + escapeHtml(w.couple || "My wedding") + "</a> " +
     '<button type="button" class="lx-btn lx-btn-dark" id="headerSignOut">Sign out</button>';
   document.getElementById("headerSignOut").addEventListener("click", async function () {
-    var dest = opts.signOutRedirect || "/";
+    var dest ="/"; //signing in goes back to homepage by default
     var result = await apiPost("/logout", { next: dest });
     if (result.data.ok) {
       window.location.assign(result.data.redirectUrl || dest);
@@ -215,3 +228,40 @@ function renderHeaderAccountSlot(options) {
     }
   });
 }
+
+// ---------- show / hide password ----------
+// Puts a small eye button inside every password box on the page.
+// Click it once: you see what you typed. Click again: dots come back.
+function addPasswordEyes() {
+  var EYE_OPEN =
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">' +
+    '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  var EYE_CLOSED =
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">' +
+    '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/></svg>';
+
+  document.querySelectorAll('input[type="password"]').forEach(function (input) {
+    // 1. wrap the box so the button can sit on top of its right edge
+    var wrap = document.createElement("span");
+    wrap.className = "pw-wrap";
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+
+    // 2. the eye button
+    var btn = document.createElement("button");
+    btn.type = "button";                       // "button" so it never submits the form
+    btn.className = "pw-eye";
+    btn.setAttribute("aria-label", "Show password");
+    btn.innerHTML = EYE_OPEN;
+    wrap.appendChild(btn);
+
+    // 3. on click, switch between dots (password) and plain text
+    btn.addEventListener("click", function () {
+      var hidden = input.type === "password";
+      input.type = hidden ? "text" : "password";
+      btn.innerHTML = hidden ? EYE_CLOSED : EYE_OPEN;
+      btn.setAttribute("aria-label", hidden ? "Hide password" : "Show password");
+    });
+  });
+}
+addPasswordEyes();

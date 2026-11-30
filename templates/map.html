@@ -216,6 +216,24 @@
     .slippy-interact-surface.dragging {
       cursor: grabbing;
     }
+    
+    /* "Hold Ctrl and scroll to zoom" message (shown by showZoomHint()) */
+    .map-zoom-hint {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(74, 52, 51, 0.35);
+      color: #FFFFFF;
+      font-size: 1.2rem;
+      font-weight: 600;
+      opacity: 0;                    /* invisible until it gets the "show" class */
+      pointer-events: none;          /* never blocks dragging or clicking the map */
+      transition: opacity 0.25s ease;
+    }
+    .map-zoom-hint.show { opacity: 1; }
 
     .slippy-tiles-layer {
       position: absolute;
@@ -462,7 +480,15 @@
       visibility: visible;
       pointer-events: auto;
     }
-
+    
+    /* List view: the page scrolls like a normal page, so the header and the
+       search bar scroll away instead of staying stuck at the top.
+       "list-open" is put on <body> by setPullUpListOpen() below. */
+    body.map-viewport-body.list-open { height: auto; overflow: visible; }
+    body.list-open .fullmap-stage { overflow: visible; }
+    body.list-open .fullmap-stage > :not(.pullup-list-sheet) { display: none; }   /* hide the map while the list shows */
+    body.list-open .pullup-list-sheet { position: static; height: auto; transition: none; }
+    body.list-open .pullup-sheet-body { overflow: visible; }
     .pullup-sheet-header {
       background: #FFFFFF;
       padding: 12px clamp(16px, 3vw, 32px);
@@ -594,6 +620,7 @@
     <div class="map-attribution" style="position:absolute; right:6px; bottom:6px; z-index:5; font-size:11px; padding:2px 6px; border-radius:4px; background:rgba(255,255,255,0.85); color:#333;">
       Map data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors &middot; Imagery &copy; Esri
     </div>
+        <div class="map-zoom-hint" id="mapZoomHint" aria-hidden="true">Hold Ctrl and scroll to zoom</div>
     <div class="slippy-interact-surface" id="slippyInteractSurface" aria-label="Interactive Lebanon wedding venues map — drag to pan, scroll to zoom"></div>
 
     <!-- Essential Map View Controls Only -->
@@ -1258,6 +1285,14 @@
         }
       }
     }
+        // Shows "Hold Ctrl and scroll to zoom" in the middle of the map for 1.5 seconds
+    let zoomHintTimer = null;
+    function showZoomHint() {
+      const hint = document.getElementById("mapZoomHint");
+      hint.classList.add("show");
+      clearTimeout(zoomHintTimer);
+      zoomHintTimer = setTimeout(() => hint.classList.remove("show"), 1500);
+    }
 
     function initSlippyMapInteractions() {
       const surf = document.getElementById("slippyInteractSurface");
@@ -1312,8 +1347,14 @@
       surf.addEventListener("pointercancel", endDrag);
 
       // Cursor-anchored scroll-wheel zoom (just like a normal map!)
-      surf.addEventListener("wheel", e => {
-        e.preventDefault();
+            surf.addEventListener("wheel", e => {
+        // Only zoom when Ctrl is held (or Cmd on a Mac, or a trackpad pinch).
+        // A normal scroll just shows a hint, so the map never zooms by accident.
+        if (!e.ctrlKey && !e.metaKey) {
+          showZoomHint();
+          return;
+        }
+        e.preventDefault();   // stop the browser zooming the whole page on Ctrl + scroll
         const now = performance.now();
         if (now - wheelCooldown < 90) return;
         wheelCooldown = now;
@@ -1681,6 +1722,8 @@
         mapView.dirMode = "venues";
       }
       document.getElementById("pullUpListSheet").classList.toggle("open", mapView.listOpen);
+            document.body.classList.toggle("list-open", mapView.listOpen);   // lets the whole page scroll in list view
+      window.scrollTo(0, 0);                                            // start at the top
       if (mapView.listOpen) {
         document.getElementById("venueRightTab").classList.remove("open");
       }

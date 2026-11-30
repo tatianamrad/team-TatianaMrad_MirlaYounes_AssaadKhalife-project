@@ -48,6 +48,15 @@ init_oauth(app)
 for bp in (public_bp, auth_bp, planning_bp, bookings_bp):
     app.register_blueprint(bp)
 
+@app.after_request
+def no_saved_copies(response):
+    """Tell the browser not to keep an old copy of our pages.
+    Without this, pressing Back after signing in shows the page as it looked
+    BEFORE you signed in, so it looks like you were signed out."""
+    if response.mimetype == "text/html":
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
 
 @app.context_processor
 def inject_globals():

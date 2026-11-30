@@ -189,9 +189,7 @@ def signup():
     db.session.commit()
 
     session["user_id"] = user.id
-    if curr_choice in ("USD", "LBP"):
-        session["currency"] = curr_choice
-
+    flash(f"Welcome back, {user.wedding.couple_names}! Let's keep planning.", "welcome")
     dest = _safe_internal_next(payload.get("next", ""), default="/dashboard")
     if wants_json():
         return jsonify({"ok": True, "redirectUrl": dest, "couple": serialize_couple_workspace(user)})
@@ -357,6 +355,7 @@ def google_callback():
 
         db.session.commit()
         session["user_id"] = user.id
+        flash(f"Welcome, {user.wedding.couple_names}! Let's start planning.", "welcome")
         return redirect(next_dest)
     except Exception:
         db.session.rollback()

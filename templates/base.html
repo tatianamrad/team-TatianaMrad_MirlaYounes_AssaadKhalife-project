@@ -110,7 +110,17 @@
     </div>
   </aside>
   {% endblock %}
-
+    {# Welcome message after signing in / signing up (sent by flash(..., "welcome") in blueprints/auth.py) #}
+  {% if request.endpoint not in ('auth.auth_page', 'auth.profile_page') %}
+    {% with welcome = get_flashed_messages(category_filter=['welcome']) %}
+      {% if welcome %}
+      <div class="lx-welcome" role="status">
+        {% for message in welcome %}<p>{{ message }}</p>{% endfor %}
+        <button type="button" class="lx-welcome-close" aria-label="Close message" onclick="this.parentElement.remove()">&times;</button>
+      </div>
+      {% endif %}
+    {% endwith %}
+  {% endif %}
   <main id="mainContent">
     {% block content %}{% endblock %}
   </main>

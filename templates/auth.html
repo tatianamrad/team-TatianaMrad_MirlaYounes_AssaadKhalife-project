@@ -323,7 +323,11 @@
       if (w) {
         activeBox.style.display = "block";
         document.getElementById("activeSessionNames").textContent =
-          `Signed in as ${w.couple} (${w.email})`;
+      `Signed in as ${w.couple} (${w.email})`;
+        // Already signed in: hide the Sign In / Create Account tabs and both forms
+        document.querySelector(".auth-mode-tabs").style.display = "none";
+        document.getElementById("loginPanel").style.display = "none";
+        document.getElementById("registerPanel").style.display = "none";
       } else {
         activeBox.style.display = "none";
       }
