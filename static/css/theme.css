@@ -491,7 +491,7 @@ body::before {
   line-height: 1.1;
   color: var(--lx-cocoa);
 }
-.lx-section-head p { color: var(--lx-stone); margin: 0; }
+.lx-section-head p { color: var(--lx-stone); margin: 0 auto; }   /* "auto" left & right centres the box (style.css limits every <p> to 68ch wide) */
 .lx-eyebrow {
   font-size: 0.78rem !important;
   font-weight: 600;
