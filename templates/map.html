@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}3a2belkon (عقْبَالْكُن) — Lebanese Wedding Venues Map &amp; Domain Search{% endblock %}
+{% block title %}3a2belkon (عقْبَالْكُن) — Lebanese Wedding Venues Map{% endblock %}
 {% block body_attrs %} class="map-viewport-body"{% endblock %}
 {% block extra_css %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/map.css') }}" />
@@ -16,43 +16,48 @@
   <li><a href="{{ url_for('planning.couple_dashboard') }}" class="nav-btn">Planning Dashboard</a></li>
 {% endblock %}
 
-{% block header_right %}
-  <div class="currency-switch" role="group" aria-label="Display currency">
-    <button type="button" class="curr-btn active" data-curr="USD" onclick="setMapCurrency('USD')">$ USD</button>
-    <button type="button" class="curr-btn" data-curr="LBP" onclick="setMapCurrency('LBP')">LBP ل.ل.</button>
-  </div>
-  <div class="header-auth-slot" id="headerAccountSlot"></div>
-{% endblock %}
-
 {% block content %}
-  <!-- TOP CHAINED DOMAIN SEARCH BAR -->
-  <section class="domain-filter-strip" aria-labelledby="domainFilterHeading">
-    <h1 id="domainFilterHeading" class="sr-only">Lebanese Wedding Domain Search</h1>
-    <div class="domain-search-wrap">
-      <form id="domainSearchForm" class="domain-search-row" method="get" action="{{ url_for('public.venues_map') }}" onsubmit="submitDomainSearch(event)">
-        <div class="domain-input-shell" id="domainInputShell" onclick="focusDomainInput(event)">
-          <span class="domain-input-icon" aria-hidden="true">⌕</span>
-          <div class="inline-domain-chips" id="inlineDomainChips"></div>
-          <label for="domainSearchInput" class="sr-only">Search venues or select filters step by step</label>
-          <input
-            type="search"
-            id="domainSearchInput"
-            class="domain-search-input"
-            autocomplete="off"
-            placeholder="Filter by Region, Traiteur, Photographer, Zaffe, Guests, or Budget..."
-            onfocus="openDomainSuggestions()"
-            oninput="onDomainInputType()"
-            onkeydown="onDomainInputKeydown(event)"
-          />
-          <input type="hidden" name="q" id="compiledDomainQueryInput" value="" />
-          <div class="domain-suggest-popover" id="domainSuggestPopover" role="region" aria-label="Step-by-step domain filter suggestions"></div>
+  <!-- TOP FILTER BAR -->
+  <section class="map-filter-strip" aria-labelledby="mapFilterHeading">
+    <h1 id="mapFilterHeading" class="sr-only">Lebanese Wedding Venue Filters</h1>
+    <div class="map-filter-wrap">
+      <form id="domainSearchForm" method="get" action="{{ url_for('public.venues_map') }}" onsubmit="submitDomainSearch(event)">
+        <div class="map-filter-main-row">
+          <div class="map-filter-controls" id="filterBarAnchor">
+            <div class="map-search-box" onclick="focusDomainInput(event)">
+              <label for="domainSearchInput" class="sr-only">Search venues or vendors</label>
+              <input
+                type="search"
+                id="domainSearchInput"
+                class="map-search-input"
+                autocomplete="off"
+                placeholder="Search venues or vendors"
+                oninput="onDomainInputType()"
+                onkeydown="onDomainInputKeydown(event)"
+              />
+              <input type="hidden" name="q" id="compiledDomainQueryInput" value="" />
+            </div>
+
+            <div class="filter-pills-row" id="filterPillsRow" role="group" aria-label="Filter categories">
+              <button type="button" class="filter-pill-btn" data-filter-key="region" aria-expanded="false">Region <span class="filter-caret" aria-hidden="true">v</span></button>
+              <button type="button" class="filter-pill-btn" data-filter-key="capacity" aria-expanded="false">Guests <span class="filter-caret" aria-hidden="true">v</span></button>
+              <button type="button" class="filter-pill-btn" data-filter-key="price" aria-expanded="false">Budget <span class="filter-caret" aria-hidden="true">v</span></button>
+              <button type="button" class="filter-pill-btn" data-filter-key="month" aria-expanded="false">Date <span class="filter-caret" aria-hidden="true">v</span></button>
+              <button type="button" class="filter-pill-btn" data-filter-key="traiteur" aria-expanded="false">Traiteur <span class="filter-caret" aria-hidden="true">v</span></button>
+              <button type="button" class="filter-pill-btn" data-filter-key="photographer" aria-expanded="false">Photographer <span class="filter-caret" aria-hidden="true">v</span></button>
+              <button type="button" class="filter-pill-btn" data-filter-key="zaffe" aria-expanded="false">Zaffe <span class="filter-caret" aria-hidden="true">v</span></button>
+            </div>
+
+            <div class="filter-dropdown-menu" id="domainSuggestPopover" role="region" aria-label="Filter options"></div>
+          </div>
+
+          <output class="map-result-count" id="domainMatchSummary">0 venues</output>
         </div>
-        <button type="submit" class="map-s1 btn-cedar">Search</button>
-        <button type="button" class="map-s2 btn-ghost" onclick="clearAllDomainRules()">Reset</button>
       </form>
 
-      <div class="map-s3 domain-subbar">
-        <output id="domainMatchSummary" class="map-s4"></output>
+      <div class="active-filters-bar" id="activeFiltersBar" aria-label="Active filters">
+        <div id="inlineDomainChips" class="active-filter-chips"></div>
+        <button type="button" class="clear-all-link" id="clearAllFiltersBtn" onclick="clearAllDomainRules()">Clear all</button>
       </div>
     </div>
   </section>
@@ -63,13 +68,13 @@
     <div class="map-s5 map-attribution">
       Map data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors &middot; Imagery &copy; Esri
     </div>
-        
+
     <div class="slippy-interact-surface" id="slippyInteractSurface" aria-label="Interactive Lebanon wedding venues map — drag to pan, scroll to zoom"></div>
 
     <!-- Essential Map View Controls Only -->
     <div class="map-top-left-bar" role="toolbar" aria-label="Map view controls">
-      <button type="button" class="map-float-btn" onclick="toggleMapType()" id="gmapTypeBtn">🛰️ Satellite</button>
-      <button type="button" class="map-float-btn" onclick="resetLebanonOverview()">↺ Reset View</button>
+      <button type="button" class="map-float-btn" onclick="toggleMapType()" id="gmapTypeBtn">Satellite</button>
+      <button type="button" class="map-float-btn" onclick="resetLebanonOverview()">Reset View</button>
     </div>
     
     <!-- What the pin colours mean (same colours as renderMapPins: red, green, brown) -->
@@ -81,23 +86,23 @@
       {% endif %}
     </ul>
 
-    <!-- Minimal +/- Zoom Pill (Zero Pan Arrows!) -->
+    <!-- Minimal +/- Zoom Pill -->
     <div class="map-zoom-pill" role="group" aria-label="Map zoom controls">
       <button type="button" class="zoom-btn" onclick="stepMapZoom(1)" aria-label="Zoom in" title="Zoom In">+</button>
-      <button type="button" class="zoom-btn" onclick="stepMapZoom(-1)" aria-label="Zoom out" title="Zoom Out">−</button>
+      <button type="button" class="zoom-btn" onclick="stepMapZoom(-1)" aria-label="Zoom out" title="Zoom Out">-</button>
     </div>
 
-    <!-- Plotted Pins Layer (Each Pin Displays Venue Name Above Location) -->
+    <!-- Plotted Pins Layer -->
     <div class="gmap-pins-layer" id="gmapPinsLayer" aria-label="Plotted Lebanese wedding venue pins"></div>
 
-    <!-- RIGHT-SIDE RELATED INFO TAB (ONLY Opens When Clicking a Venue!) -->
+    <!-- RIGHT-SIDE RELATED INFO TAB -->
     <aside class="venue-right-tab" id="venueRightTab" aria-label="Selected venue details and calendar" aria-live="polite">
       <header class="right-tab-header">
         <div>
           <span class="map-s6 spaced-caps" id="rtRegionSetting"></span>
           <h2 id="rtVenueName" class="map-s7"></h2>
         </div>
-        <button type="button" class="map-s8 btn-ghost" aria-label="Close venue info tab" onclick="closeVenueRightTab()">✕ Close</button>
+        <button type="button" class="map-s8 btn-ghost" aria-label="Close venue info tab" onclick="closeVenueRightTab()">Close</button>
       </header>
       <div class="right-tab-scroll" id="venueRightTabBody"></div>
     </aside>
@@ -111,10 +116,10 @@
       aria-controls="pullUpListSheet"
       onclick="setPullUpListOpen(true)"
     >
-      ▲ View Venues in List (6)
+      View Venues in List (6)
     </button>
 
-    <!-- PULL-UP LIST SHEET (Covers 100% of the Map Area Below the Top Domain Search Bar!) -->
+    <!-- PULL-UP LIST SHEET -->
     <section class="pullup-list-sheet" id="pullUpListSheet" aria-labelledby="pullUpSheetHeading">
       <header class="pullup-sheet-header">
         <div class="map-s9">
@@ -123,7 +128,7 @@
           <button type="button" class="preset-tag" id="sheetVendorsTabBtn" onclick="switchListDirectoryMode('vendors')">Contracted Vendors (<span id="sheetVendorCount">12</span>)</button>
         </div>
         <button type="button" class="map-s11 btn-cedar" onclick="setPullUpListOpen(false)">
-          ▼ Return to Full Map
+          Return to Full Map
         </button>
       </header>
 
@@ -141,7 +146,7 @@
           <span class="map-s6 spaced-caps">3a2belkon Account</span>
           <h2 id="authPopupTitle" class="map-s13">Sign In to Continue</h2>
         </div>
-        <button type="button" class="map-s14 btn-ghost" aria-label="Close sign in dialog" onclick="closeAuthPopupModal()">✕</button>
+        <button type="button" class="map-s14 btn-ghost" aria-label="Close sign in dialog" onclick="closeAuthPopupModal()">x</button>
       </header>
       <div class="map-s15 modal-body">
         <div class="map-s16" role="tablist" aria-label="Sign in or create account">
@@ -228,24 +233,24 @@
     </section>
   </div>
 
-  <!-- Exclusive In-Platform Provider Messaging Dialog (Logged-In Couples Only!) -->
+  <!-- Exclusive In-Platform Provider Messaging Dialog -->
   <div class="backdrop" id="providerChatModal" onclick="if(event.target===this)closeProviderChatModal()">
     <section class="modal" role="dialog" aria-modal="true" aria-labelledby="provChatTitle">
       <header class="modal-top">
         <div>
-          <span class="map-s6 spaced-caps">Exclusive 3a2belkon Messaging · Off-Platform Disabled</span>
+          <span class="map-s6 spaced-caps">3a2belkon Messaging</span>
           <h2 id="provChatTitle" class="map-s10">Message Provider</h2>
         </div>
-        <button type="button" class="map-s14 btn-ghost" aria-label="Close provider messaging dialog" onclick="closeProviderChatModal()">✕</button>
+        <button type="button" class="map-s14 btn-ghost" aria-label="Close provider messaging dialog" onclick="closeProviderChatModal()">x</button>
       </header>
       <div class="map-s15 modal-body">
         <p class="map-s27">
-          🔒 All vendor inquiries, quotes, and Raaboun terms are communicated <strong>exclusively inside 3a2belkon</strong> and saved to your private Dashboard.
+          All vendor inquiries, quotes, and terms are communicated inside 3a2belkon and saved to your private Dashboard.
         </p>
         <div id="provChatLog" role="log" aria-live="polite" class="map-s28"></div>
         <form onsubmit="submitProviderChatOnMap(event)" class="map-s29">
           <label for="providerChatInput" class="sr-only">Write your message to this provider on 3a2belkon</label>
-          <input type="text" id="providerChatInput" maxlength="600" placeholder="Ask about date availability, guest packages, or Raaboun..." required class="map-s30" />
+          <input type="text" id="providerChatInput" maxlength="600" placeholder="Ask about date availability or guest packages..." required class="map-s30" />
           <button type="submit" class="btn-cedar" id="sendProvMsgBtn">Send</button>
         </form>
       </div>

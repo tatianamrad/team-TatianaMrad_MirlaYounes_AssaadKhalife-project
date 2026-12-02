@@ -71,6 +71,16 @@
           <div class="su-field"><label for="suPartnerLast">Partner's last name</label><input id="suPartnerLast" maxlength="60"></div>
           <div class="su-field"><label for="suDate">Wedding date <small>(you can change it later)</small></label><input type="date" id="suDate"></div>
           <label class="su-check"><input type="checkbox" id="suUndecided"> We're still deciding</label>
+          <div class="su-field su-wide">
+            <label>Estimated budget <small>(you can change it later)</small></label>
+            <div class="su-choices su-choices--budget" id="suBudgetChoices" role="group" aria-label="Estimated budget">
+              <button type="button" class="su-choice" data-budget="15000" aria-pressed="false">Under $20,000</button>
+              <button type="button" class="su-choice" data-budget="30000" aria-pressed="false">$20,000 – $35,000</button>
+              <button type="button" class="su-choice" data-budget="45000" aria-pressed="false">$35,000 – $50,000</button>
+              <button type="button" class="su-choice" data-budget="60000" aria-pressed="false">$50,000+</button>
+              <button type="button" class="su-choice" data-budget="35000" aria-pressed="false">Not sure yet</button>
+            </div>
+          </div>
         </div>
         <p class="su-note">All fields required</p>
         <button type="button" class="su-next" id="suNext2" onclick="goToStep(3)" disabled>Next</button>

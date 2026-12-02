@@ -7,6 +7,7 @@
 
   let step = 1;          // the step on screen now
   let stage = "";        // the answer to step 1
+  let budget = 35000;    // optional budget choice in step 2
 
   // "mirla" -> "Mirla", "el khoury" -> "El Khoury"
   function capitalise(text) {
@@ -41,12 +42,21 @@
   }
 
   // ---------- step 1: pick one answer ----------
-  document.querySelectorAll(".su-choice").forEach(btn => {
+  document.querySelectorAll("#suStep1 .su-choice").forEach(btn => {
     btn.addEventListener("click", () => {
-      document.querySelectorAll(".su-choice").forEach(b => b.setAttribute("aria-pressed", "false"));
+      document.querySelectorAll("#suStep1 .su-choice").forEach(b => b.setAttribute("aria-pressed", "false"));
       btn.setAttribute("aria-pressed", "true");
       stage = btn.dataset.stage;
       document.getElementById("suNext1").disabled = false;
+    });
+  });
+
+  // ---------- step 2: optional budget choice ----------
+  document.querySelectorAll("#suBudgetChoices .su-choice").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#suBudgetChoices .su-choice").forEach(b => b.setAttribute("aria-pressed", "false"));
+      btn.setAttribute("aria-pressed", "true");
+      budget = Number(btn.dataset.budget) || 35000;
     });
   });
 
@@ -90,6 +100,8 @@
       couple_names: coupleNames(),
       account_name: capitalise(val("suFirst") + " " + val("suLast")),
       wedding_date: undecided ? "" : val("suDate"),
+      budget_total: budget,
+      currency: "USD",
       next: app.nextUrl
     });
     if (data.ok) {

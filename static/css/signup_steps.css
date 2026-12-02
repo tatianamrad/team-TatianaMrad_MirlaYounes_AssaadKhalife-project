@@ -126,6 +126,17 @@ body.lx-signup::before { display: none; }              /* no lily background her
 .su-choice[aria-pressed="true"] { border-color: var(--lx-cocoa); background: var(--lx-blush); box-shadow: inset 0 0 0 1px var(--lx-cocoa); }
 .su-choice svg { flex: none; color: var(--lx-rose); }
 
+/* step 2 budget choices: 2 compact columns so 5 buttons fit cleanly */
+.su-choices--budget {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 8px;
+}
+.su-choices--budget .su-choice {
+  padding: 13px 16px;
+}
+
 /* step 2 + 3 fields */
 .su-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 22px; margin-top: 32px; }
 .su-field label { display: block; margin-bottom: 8px; color: var(--lx-ink); }

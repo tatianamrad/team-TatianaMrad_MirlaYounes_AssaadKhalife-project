@@ -3,205 +3,302 @@ body.map-viewport-body {
   overflow: clip;
   display: flex;
   flex-direction: column;
-  background: #E8E4DC;
+  background: var(--lx-ivory, #FFFBF8);
+  font-family: var(--lx-sans, "Jost", system-ui, sans-serif);
 }
 
-/* ---------- Top Chained Domain-Based Search Bar (Zero Dropdown Menus!) ---------- */
-.domain-filter-strip {
+/* ---------- Top Filter Bar (Zola / Airbnb Style) ---------- */
+.map-filter-strip {
   position: relative;
-  background: var(--paper);
-  border-bottom: 1px solid var(--line-strong);
-  padding: 10px clamp(14px, 2.5vw, 30px);
+  background: var(--lx-ivory, #FFFBF8);
+  border-bottom: 1px solid var(--lx-line, #EEDDD8);
+  padding: 8px clamp(12px, 2.5vw, 28px);
   z-index: 45;
-  box-shadow: 0 4px 16px rgba(29, 28, 26, 0.06);
+  font-family: var(--lx-sans, "Jost", system-ui, sans-serif);
 }
 
-.domain-search-wrap {
+.map-filter-wrap {
   max-width: 1380px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-}
-
-.domain-search-row {
-  display: flex;
-  align-items: center;
   gap: 8px;
 }
 
-.domain-input-shell {
-  position: relative;
-  flex: 1;
+.map-filter-main-row {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 48px;
+}
+
+.map-filter-controls {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.map-search-box {
+  position: relative;
+  flex: 0 1 230px;
+  min-width: 170px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  background: #FFFFFF;
+  border: 1px solid var(--lx-line, #EEDDD8);
+  border-radius: 999px;
+  padding: 0 12px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.map-search-box:focus-within {
+  border-color: var(--lx-rose, #9A5C62);
+  box-shadow: 0 0 0 3px rgba(154, 92, 98, 0.14);
+}
+
+.map-search-box .map-search-input {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+  font-family: var(--lx-sans, "Jost", system-ui, sans-serif);
+  font-size: 0.86rem;
+  color: var(--lx-ink, #3E302E);
+  outline: none;
+}
+.map-search-box .map-search-input:hover,
+.map-search-box .map-search-input:focus {
+  border: 0;
+  box-shadow: none;
+  outline: none;
+}
+.map-search-input::placeholder {
+  color: var(--lx-stone, #85706C);
+}
+
+.filter-pills-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.filter-pill-btn {
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid var(--lx-line, #EEDDD8);
+  background: #FFFFFF;
+  color: var(--lx-ink, #3E302E);
+  font-family: var(--lx-sans, "Jost", system-ui, sans-serif);
+  font-size: 0.82rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  box-shadow: none;
+  transform: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.filter-pill-btn:hover {
+  background: var(--lx-blush, #F7E9E6);
+  border-color: var(--lx-rose, #9A5C62);
+  color: var(--lx-ink, #3E302E);
+  box-shadow: none;
+  transform: none;
+}
+.filter-pill-btn[aria-expanded="true"],
+.filter-pill-btn.has-selection {
+  background: var(--lx-blush, #F7E9E6);
+  border-color: var(--lx-rose, #9A5C62);
+  color: var(--lx-rose, #9A5C62);
+  font-weight: 600;
+}
+
+.filter-caret {
+  font-size: 0.68rem;
+  opacity: 0.8;
+}
+
+.map-result-count {
+  flex: 0 0 auto;
+  font-family: var(--lx-sans, "Jost", system-ui, sans-serif);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--lx-ink, #3E302E);
+  white-space: nowrap;
+}
+
+/* Dropdown Menu for Active Filter Button */
+.filter-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 240px;
+  max-width: min(380px, 92vw);
+  max-height: 290px;
+  overflow-y: auto;
+  background: #FFFFFF;
+  border: 1px solid var(--lx-line, #EEDDD8);
+  border-radius: 12px;
+  box-shadow: var(--shadow-md);
+  padding: 10px 12px;
+  z-index: 80;
+  display: none;
+}
+.filter-dropdown-menu.open {
+  display: block;
+}
+
+.filter-menu-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--lx-line, #EEDDD8);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--lx-ink, #3E302E);
+}
+
+.filter-menu-close {
+  background: transparent;
+  border: none;
+  color: var(--lx-stone, #85706C);
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 2px 6px;
+  cursor: pointer;
+  box-shadow: none;
+  transform: none;
+}
+.filter-menu-close:hover {
+  color: var(--lx-rose, #9A5C62);
+  background: var(--lx-blush, #F7E9E6);
+  box-shadow: none;
+  transform: none;
+}
+
+.filter-options-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filter-option-btn {
+  background: var(--lx-ivory, #FFFBF8);
+  border: 1px solid var(--lx-line, #EEDDD8);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-family: var(--lx-sans, "Jost", system-ui, sans-serif);
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--lx-ink, #3E302E);
+  cursor: pointer;
+  box-shadow: none;
+  transform: none;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.filter-option-btn:hover {
+  background: var(--lx-rose, #9A5C62);
+  border-color: var(--lx-rose, #9A5C62);
+  color: #FFFFFF;
+  box-shadow: none;
+  transform: none;
+}
+
+/* Active Filter Chips Row Under Main Bar */
+.active-filters-bar {
+  display: none;
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  background: #FFFFFF;
-  border: 1.5px solid var(--line-strong);
-  border-radius: 6px;
-  padding: 5px 11px;
-  min-height: 42px;
-  cursor: text;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
-.domain-input-shell:focus-within {
-  border-color: var(--cedar);
-  box-shadow: 0 0 0 3px rgba(44, 70, 57, 0.14);
-}
-
-.domain-input-icon {
-  color: var(--cedar);
-  font-size: 0.95rem;
-  margin-right: 2px;
-  user-select: none;
-}
-
-.inline-domain-chips {
+.active-filter-chips {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
+}
+.active-filters-bar.has-items {
+  display: flex;
 }
 
-.domain-token-chip {
+.filter-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  background: var(--cedar-tint);
-  border: 1px solid var(--cedar);
-  color: var(--cedar-dark);
+  gap: 6px;
+  background: var(--lx-blush, #F7E9E6);
+  border: 1px solid var(--lx-rose, #9A5C62);
+  color: var(--lx-ink, #3E302E);
   border-radius: 999px;
-  padding: 3px 9px;
-  font-size: 0.75rem;
-  font-weight: 700;
+  padding: 3px 10px;
+  font-size: 0.76rem;
+  font-weight: 600;
   white-space: nowrap;
 }
 
 .chip-remove-btn {
   background: none;
   border: none;
-  color: var(--cedar-dark);
-  font-size: 0.76rem;
+  color: var(--lx-rose, #9A5C62);
+  font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
   padding: 0 2px;
   line-height: 1;
+  box-shadow: none;
+  transform: none;
 }
-.chip-remove-btn:hover { color: var(--booked-ink); }
+.chip-remove-btn:hover {
+  color: var(--lx-ink, #3E302E);
+  background: none;
+  box-shadow: none;
+  transform: none;
+}
 
-.domain-search-input {
-  flex: 1;
-  min-width: 190px;
+.clear-all-link {
+  background: none;
   border: none;
-  background: transparent;
-  padding: 4px 2px;
-  font-size: 0.87rem;
-  color: var(--ink);
-  outline: none;
-}
-
-/* Chained Step-by-Step Domain Builder Popover */
-.domain-suggest-popover {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  right: 0;
-  background: #FFFFFF;
-  border: 1px solid var(--line-strong);
-  border-radius: 8px;
-  box-shadow: var(--shadow-modal);
-  padding: 13px 16px;
-  z-index: 80;
-  display: none;
-  max-height: 330px;
-  overflow-y: auto;
-  cursor: default;
-}
-.domain-suggest-popover.open { display: block; }
-
-.suggest-header-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
-  padding-bottom: 7px;
-  border-bottom: 1px solid var(--line);
-}
-
-.suggest-step-title {
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--cedar-dark);
-}
-
-.suggest-chips-wrap {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-}
-
-.suggest-field-btn {
-  background: var(--paper);
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
-  padding: 7px 12px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--ink);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  transition: all 0.14s ease;
-}
-.suggest-field-btn:hover {
-  background: var(--cedar-tint);
-  border-color: var(--cedar);
-  color: var(--cedar-dark);
-}
-
-.suggest-token-btn {
-  background: #FFFFFF;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  padding: 5px 12px;
+  padding: 2px 6px;
+  font-family: var(--lx-sans, "Jost", system-ui, sans-serif);
   font-size: 0.78rem;
   font-weight: 600;
-  color: var(--ink);
+  color: var(--lx-rose, #9A5C62);
+  text-decoration: underline;
+  text-underline-offset: 2px;
   cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  transition: all 0.14s ease;
+  box-shadow: none;
+  transform: none;
 }
-.suggest-token-btn:hover {
-  background: var(--cedar);
-  border-color: var(--cedar);
-  color: #FFFFFF;
-}
-
-.domain-subbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  font-size: 0.75rem;
+.clear-all-link:hover {
+  color: var(--lx-ink, #3E302E);
+  background: none;
+  box-shadow: none;
+  transform: none;
 }
 
-/* ---------- Full-View Normal Slippy Map Stage (Mouse Drag + Wheel Zoom, 0 Arrows, 0 External Links) ---------- */
-    /* "#mainContent.fullmap-stage" (id + class) is stronger than style.css's "main, #mainContent" rule */
+/* ---------- Full-View Slippy Map Stage ---------- */
 #mainContent.fullmap-stage {
   flex: 1;
   position: relative;
   width: auto;
-  max-width: none;                                     /* style.css limits every <main> to 1140px */
+  max-width: none;
   padding: 0;
-  margin: 14px clamp(12px, 2vw, 28px) clamp(12px, 2vw, 24px);   /* space around the map */
-  border: 1px solid var(--lx-line);
-  border-radius: 18px;                                 /* rounded corners like the rest of the site */
+  margin: 12px clamp(12px, 2vw, 28px) clamp(12px, 2vw, 24px);
+  border: 1px solid var(--lx-line, #EEDDD8);
+  border-radius: 18px;
   box-shadow: var(--shadow-md);
   overflow: clip;
   background: #DCE6EB;
@@ -218,8 +315,6 @@ body.map-viewport-body {
 .slippy-interact-surface.dragging {
   cursor: grabbing;
 }
-
-
 
 .slippy-tiles-layer {
   position: absolute;
@@ -259,30 +354,34 @@ body.map-viewport-body {
   align-items: center;
   background: none;
   border: none;
+  box-shadow: none;
+  padding: 0;
   transition: transform 0.14s ease;
   z-index: 9;
 }
 .gmap-marker:hover, .gmap-marker.active {
   transform: translate(-50%, -106%) scale(1.08);
+  background: none;
+  box-shadow: none;
   z-index: 16;
 }
 
 .gmap-marker-label {
   background: rgba(255, 255, 255, 0.97);
-  color: var(--ink);
-  border: 1px solid rgba(29, 28, 26, 0.28);
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+  color: var(--lx-ink, #3E302E);
+  border: 1px solid var(--lx-line, #EEDDD8);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16);
   border-radius: 999px;
   padding: 3px 10px;
   font-size: 0.74rem;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
   margin-bottom: 4px;
 }
 .gmap-marker.active .gmap-marker-label {
-  background: var(--cedar);
+  background: var(--lx-rose, #9A5C62);
   color: #FFFFFF;
-  border-color: var(--cedar-dark);
+  border-color: var(--lx-rose, #9A5C62);
 }
 
 .map-top-left-bar {
@@ -325,9 +424,9 @@ body.map-viewport-body {
   border: 1.5px solid #FFFFFF;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18);
 }
-.map-legend-dot--ours   { background: #EA4335; }   /* same red as our venues' pins */
-.map-legend-dot--online { background: #1E6F5C; }   /* same green as places found online */
-.map-legend-dot--custom { background: #A67C46; }   /* same brown as the couple's own venues */
+.map-legend-dot--ours   { background: #3E302E; }   /* same dark cocoa as our venues' pins */
+.map-legend-dot--online { background: #4F6343; }   /* same olive green as places found online */
+.map-legend-dot--custom { background: #8F6C33; }   /* same brown as the couple's own venues */
 
 /* Note in the side panel for places found online */
 .map-online-note {
@@ -340,35 +439,26 @@ body.map-viewport-body {
   line-height: 1.5;
 }
 
-.map-status-chip {
-  background: rgba(255, 255, 255, 0.95);
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  padding: 5px 12px;
-  font-size: 0.74rem;
-  font-weight: 700;
-  color: var(--open-ink);
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.1);
-}
-
 .map-float-btn {
-  background: rgba(255, 255, 255, 0.95);
-  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--lx-line, #EEDDD8);
   border-radius: 999px;
-  padding: 5px 11px;
-  font-size: 0.74rem;
+  padding: 6px 12px;
+  font-family: var(--lx-sans, "Jost", system-ui, sans-serif);
+  font-size: 0.75rem;
   font-weight: 600;
-  color: var(--ink);
+  color: var(--lx-ink, #3E302E);
   cursor: pointer;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.1);
+  transform: none;
 }
 .map-float-btn:hover {
-  border-color: var(--cedar);
-  color: var(--cedar);
-  background: #FFFFFF;
+  border-color: var(--lx-rose, #9A5C62);
+  color: var(--lx-rose, #9A5C62);
+  background: var(--lx-blush, #F7E9E6);
+  transform: none;
 }
 
-/* Clean Zoom +/- Pill Only (Zero Pan Arrows!) */
 .map-zoom-pill {
   position: absolute;
   bottom: 20px;
@@ -377,7 +467,7 @@ body.map-viewport-body {
   display: flex;
   flex-direction: column;
   background: rgba(255, 255, 255, 0.96);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--lx-line, #EEDDD8);
   border-radius: 8px;
   overflow: hidden;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
@@ -387,24 +477,29 @@ body.map-viewport-body {
   width: 34px;
   height: 34px;
   border: none;
+  border-radius: 0;
   background: transparent;
   font-size: 1.05rem;
   font-weight: 700;
-  color: var(--ink);
+  color: var(--lx-ink, #3E302E);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  box-shadow: none;
+  transform: none;
 }
 .zoom-btn + .zoom-btn {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--lx-line, #EEDDD8);
 }
 .zoom-btn:hover {
-  background: var(--cedar-tint);
-  color: var(--cedar);
+  background: var(--lx-blush, #F7E9E6);
+  color: var(--lx-rose, #9A5C62);
+  box-shadow: none;
+  transform: none;
 }
 
-/* ---------- Right-Side Related Info Tab (ONLY Opens When Clicking a Venue!) ---------- */
+/* ---------- Right-Side Venue Details Drawer ---------- */
 .venue-right-tab {
   position: absolute;
   top: 0;
@@ -412,8 +507,8 @@ body.map-viewport-body {
   bottom: 0;
   width: 400px;
   max-width: 92vw;
-  background: var(--paper);
-  border-left: 1px solid var(--line-strong);
+  background: var(--lx-ivory, #FFFBF8);
+  border-left: 1px solid var(--lx-line, #EEDDD8);
   box-shadow: -12px 0 36px rgba(20, 19, 17, 0.18);
   z-index: 26;
   transform: translateX(104%);
@@ -431,7 +526,7 @@ body.map-viewport-body {
 .right-tab-header {
   padding: 14px 18px;
   background: #FFFFFF;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--lx-line, #EEDDD8);
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
@@ -449,7 +544,7 @@ body.map-viewport-body {
 
 .right-tab-sketch {
   background: #FFFFFF;
-  border: 1px solid var(--line);
+  border: 1px solid var(--lx-line, #EEDDD8);
   border-radius: 6px;
   padding: 12px;
   text-align: center;
@@ -458,34 +553,37 @@ body.map-viewport-body {
 
 .right-tab-box {
   background: #FFFFFF;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--lx-line, #EEDDD8);
   border-radius: 6px;
   padding: 13px 14px;
 }
 
-/* ---------- Bottom Pull-Up Button & FULL-MAP-COVERING List Sheet ---------- */
+/* ---------- Bottom List Toggle & List Sheet ---------- */
 .pullup-bottom-btn {
   position: absolute;
   bottom: 16px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 22;
-  background: var(--cedar);
+  background: var(--lx-rose, #9A5C62);
   color: #FFFFFF;
-  border: 1px solid var(--cedar-dark);
+  border: 1px solid var(--lx-rose, #9A5C62);
   border-radius: 999px;
-  padding: 11px 24px;
-  font-size: 0.86rem;
-  font-weight: 700;
+  padding: 10px 22px;
+  font-family: var(--lx-sans, "Jost", system-ui, sans-serif);
+  font-size: 0.85rem;
+  font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 10px 28px rgba(20, 19, 17, 0.28);
+  box-shadow: 0 10px 28px rgba(20, 19, 17, 0.24);
   display: inline-flex;
   align-items: center;
   gap: 8px;
   transition: background 0.18s ease, transform 0.18s ease;
 }
 .pullup-bottom-btn:hover {
-  background: var(--cedar-dark);
+  background: var(--lx-ink, #3E302E);
+  border-color: var(--lx-ink, #3E302E);
+  color: #FFFFFF;
   transform: translateX(-50%) translateY(-2px);
 }
 
@@ -494,7 +592,7 @@ body.map-viewport-body {
   inset: 0;
   width: 100%;
   height: 100%;
-  background: var(--paper-warm);
+  background: var(--lx-ivory, #FFFBF8);
   z-index: 34;
   transform: translateY(100%);
   visibility: hidden;
@@ -510,18 +608,16 @@ body.map-viewport-body {
   pointer-events: auto;
 }
 
-/* List view: the page scrolls like a normal page, so the header and the
-   search bar scroll away instead of staying stuck at the top.
-   "list-open" is put on <body> by setPullUpListOpen() below. */
 body.map-viewport-body.list-open { height: auto; overflow: visible; }
 body.list-open .fullmap-stage { overflow: visible; }
-body.list-open .fullmap-stage > :not(.pullup-list-sheet) { display: none; }   /* hide the map while the list shows */
+body.list-open .fullmap-stage > :not(.pullup-list-sheet) { display: none; }
 body.list-open .pullup-list-sheet { position: static; height: auto; transition: none; }
 body.list-open .pullup-sheet-body { overflow: visible; }
+
 .pullup-sheet-header {
   background: #FFFFFF;
   padding: 12px clamp(16px, 3vw, 32px);
-  border-bottom: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--lx-line, #EEDDD8);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -545,7 +641,7 @@ body.list-open .pullup-sheet-body { overflow: visible; }
 
 .venue-card {
   background: #FFFFFF;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--lx-line, #EEDDD8);
   border-radius: 6px;
   overflow: hidden;
   display: flex;
@@ -554,9 +650,9 @@ body.list-open .pullup-sheet-body { overflow: visible; }
 }
 
 .venue-illustration-box {
-  background: var(--paper);
+  background: var(--lx-ivory, #FFFBF8);
   padding: 14px 16px 8px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--lx-line, #EEDDD8);
   text-align: center;
 }
 .venue-illustration-box img { width: 100%; height: 150px; object-fit: contain; margin: 0 auto; }
@@ -571,7 +667,7 @@ body.list-open .pullup-sheet-body { overflow: visible; }
 
 .vendor-card {
   background: #FFFFFF;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--lx-line, #EEDDD8);
   border-radius: 6px;
   padding: 20px;
   display: flex;
@@ -583,8 +679,35 @@ body.list-open .pullup-sheet-body { overflow: visible; }
 @media (max-width: 960px) {
   .venues-grid { grid-template-columns: repeat(2, 1fr); }
 }
-@media (max-width: 680px) {
-  .domain-search-row { flex-wrap: wrap; }
+
+/* Phones (<700px): keep filter buttons on a single line and scroll sideways */
+@media (max-width: 699px) {
+  .map-filter-main-row {
+    min-height: 48px;
+    gap: 8px;
+  }
+  .map-filter-controls {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: visible;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .map-filter-controls::-webkit-scrollbar {
+    display: none;
+  }
+  .map-search-box {
+    flex: 0 0 185px;
+    min-width: 185px;
+  }
+  .filter-pills-row {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+  .filter-pill-btn {
+    flex-shrink: 0;
+  }
   .venues-grid { grid-template-columns: 1fr; }
   .venue-right-tab { width: 100%; max-width: 100vw; }
 }

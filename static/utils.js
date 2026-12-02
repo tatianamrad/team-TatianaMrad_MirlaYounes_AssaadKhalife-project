@@ -68,13 +68,6 @@ function safeId(value) {
 }
 
 // ---------- small data helpers ----------
-// "Mirla & Karim" -> "MK"   (used by the profile page's round badge)
-function coupleInitials(nameStr) {
-  var parts = String(nameStr || "").replace(/[&+]/g, " ").trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return "3A";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase();
-}
 function hasCoords(obj) {
   if (!obj || obj.lat == null || obj.lon == null || obj.lat === "" || obj.lon === "") return false;
   return isFinite(Number(obj.lat)) && isFinite(Number(obj.lon));
@@ -190,49 +183,46 @@ function toast(message) {
 }
 
 // ---------- header (account + currency) ----------
-// Fills #headerAccountSlot (top right of the header) with "Log in" + "Sign up",
-// or the couple's name + "Sign out". Some pages also have USD/LBP buttons: the
-// active one gets highlighted.
-// options.signOutRedirect: where to go after signing out (default "/").
+// Fills #headerAccountSlot with the same markup base.html draws on the server:
+// couple badge + name when signed in, "Log in" + "Sign up" when signed out.
+// Sign out lives in the side drawer (base.html has the form), not in the header.
 // options.onSignInClick: optional function to run instead of opening /auth.
-function renderHeaderAccountSlot(options) {
-  var opts = options || {};
-  document.querySelectorAll(".curr-btn").forEach(function (b) {
-    var on = b.dataset.curr === app.currency;
-    b.classList.toggle("active", on);
-    b.setAttribute("aria-pressed", String(on));
-  });
 
+// Same rule as base.html: "Nadine & Karim" -> "NK", single name -> "N", empty -> "3"
+// (also used by the profile page's round badge)
+function coupleInitials(name) {
+  var parts = String(name || "").replace(/[&+]/g, " ").split(/\s+/).filter(Boolean);
+  var first = parts[0] ? Array.from(parts[0])[0] : "3";
+  var second = parts[1] ? Array.from(parts[1])[0] : "";
+  return (first + second).toUpperCase();
+}
+
+function renderHeaderAccountSlot(opts) {
+  opts = opts || {};
   var slot = document.getElementById("headerAccountSlot");
-  if (!slot) return;
-  var w = currentWedding();
-
-  if (!w) {
-    var next = window.location.pathname + window.location.search;
-    // Same look as the header in base.html: dark "Log in" + rose "Sign up"
-    slot.innerHTML =
-      '<a class="lx-btn lx-btn-dark" id="headerSignIn" href="/auth?mode=login&next=' + encodeParam(next) + '">Log in</a> ' +
-      '<a class="lx-btn lx-btn-rose" href="/auth?mode=register&next=' + encodeParam(next) + '">Sign up</a>';
-    if (typeof opts.onSignInClick === "function") {
-      document.getElementById("headerSignIn").addEventListener("click", function (e) {
-        e.preventDefault();
-        opts.onSignInClick();
-      });
-    }
-    return;
-  }
-
-  slot.innerHTML =
-    '<a class="lx-link-btn" href="/dashboard">' + escapeHtml(w.couple || "My wedding") + "</a> " +
-    '<button type="button" class="lx-btn lx-btn-dark" id="headerSignOut">Sign out</button>';
-  document.getElementById("headerSignOut").addEventListener("click", async function () {
-    var dest ="/"; //signing in goes back to homepage by default
-    var result = await apiPost("/logout", { next: dest });
-    if (result.data.ok) {
-      window.location.assign(result.data.redirectUrl || dest);
+  if (slot) {
+    var w = currentWedding();
+    if (w) {
+      slot.innerHTML =
+        '<a href="/dashboard" class="lx-account">' +
+        '<span class="lx-avatar" aria-hidden="true">' + escapeHtml(coupleInitials(w.couple)) + "</span>" +
+        '<span class="lx-link-btn">' + escapeHtml(w.couple || "My wedding") + "</span></a>";
     } else {
-      toast(result.data.error || "Could not sign out.");
+      var next = encodeParam(window.location.pathname + window.location.search);
+      slot.innerHTML =
+        '<a class="lx-btn lx-btn-dark" id="headerSignIn" href="/auth?mode=login&next=' + next + '">Log in</a> ' +
+        '<a class="lx-btn lx-btn-rose" href="/auth?mode=register&next=' + next + '">Sign up</a>';
+      var signIn = document.getElementById("headerSignIn");
+      if (signIn && typeof opts.onSignInClick === "function") {
+        signIn.addEventListener("click", function (e) {
+          e.preventDefault();
+          opts.onSignInClick();
+        });
+      }
     }
+  }
+  document.querySelectorAll(".curr-btn").forEach(function (b) {
+    b.classList.toggle("active", b.dataset.curr === app.currency);
   });
 }
 
