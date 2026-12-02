@@ -1,89 +1,7 @@
 {% extends "base.html" %}
 {% block title %}My Profile — 3a2belkon (عقبالكن){% endblock %}
 {% block extra_css %}
-  <style>
-    .profile-main {
-      max-width: 1060px;
-      margin: 0 auto;
-      padding: 38px clamp(16px, 3.5vw, 36px) 72px;
-      min-height: calc(100vh - 150px);
-    }
-
-    .profile-hero-card {
-      background: linear-gradient(135deg, var(--cedar) 0%, var(--cedar-dark) 100%);
-      color: #FFFFFF;
-      border-radius: 10px;
-      padding: 26px 30px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 18px;
-      margin-bottom: 24px;
-      box-shadow: var(--shadow-card);
-    }
-
-    .profile-hero-left {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-    }
-
-    .profile-avatar-lg {
-      width: 60px;
-      height: 60px;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.16);
-      border: 1.5px solid rgba(255, 255, 255, 0.45);
-      font-family: var(--serif);
-      font-size: 1.35rem;
-      font-weight: 700;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-
-    .profile-grid {
-      display: grid;
-      grid-template-columns: 1.15fr 0.85fr;
-      gap: 24px;
-      align-items: start;
-    }
-
-    .profile-card {
-      background: #FFFFFF;
-      border: 1px solid var(--line-strong);
-      border-radius: 8px;
-      padding: 26px;
-      box-shadow: var(--shadow-soft);
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-
-    .profile-card h2 {
-      font-family: var(--serif);
-      font-weight: 400;
-      font-size: 1.28rem;
-      color: var(--ink);
-    }
-
-    .connected-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      padding: 13px 15px;
-      border-radius: 6px;
-      border: 1px solid var(--line);
-      background: var(--paper);
-    }
-
-    @media (max-width: 860px) {
-      .profile-grid { grid-template-columns: 1fr; }
-    }
-  </style>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/profile.css') }}" />
 {% endblock %}
 
 {% block skip_link %}
@@ -103,7 +21,7 @@
     {% with messages = get_flashed_messages() %}
       {% if messages %}
         {% for msg in messages %}
-          <div role="alert" style="margin-bottom:16px; padding:11px 15px; border-radius:6px; background:var(--booked-bg); color:var(--booked-ink); border:1px solid #F2C6C2; font-size:0.85rem; font-weight:600;">{{ msg }}</div>
+          <div role="alert" class="profile-s1">{{ msg }}</div>
         {% endfor %}
       {% endif %}
     {% endwith %}
@@ -112,14 +30,14 @@
       <div class="profile-hero-left">
         <span class="profile-avatar-lg" id="profAvatarInitials" aria-hidden="true"></span>
         <div>
-          <span class="spaced-caps" style="color:var(--brass-light); font-size:0.66rem;">Couple Profile &amp; Account</span>
-          <h1 id="profHeroName" style="font-family:var(--serif); font-weight:400; font-size:1.75rem; margin-top:2px;"></h1>
-          <p id="profHeroSub" style="font-size:0.86rem; opacity:0.9;"></p>
+          <span class="profile-s2 spaced-caps">Couple Profile &amp; Account</span>
+          <h1 id="profHeroName" class="profile-s3"></h1>
+          <p id="profHeroSub" class="profile-s4"></p>
         </div>
       </div>
-      <div style="display:flex; gap:10px; flex-wrap:wrap;">
-        <a href="{{ url_for('planning.couple_dashboard') }}" class="preset-tag" style="padding:8px 15px;">Open Planning Dashboard</a>
-        <a href="{{ url_for('public.venues_map') }}" class="preset-tag" style="padding:8px 15px;">Browse Venues</a>
+      <div class="profile-s5">
+        <a href="{{ url_for('planning.couple_dashboard') }}" class="profile-s6 preset-tag">Open Planning Dashboard</a>
+        <a href="{{ url_for('public.venues_map') }}" class="profile-s6 preset-tag">Browse Venues</a>
       </div>
     </header>
 
@@ -128,10 +46,10 @@
       <section class="profile-card" aria-labelledby="weddingDetailsHeading">
         <div>
           <h2 id="weddingDetailsHeading">Wedding &amp; Couple Details</h2>
-          <p style="font-size:0.83rem; color:var(--muted);">Update your names, celebration date, region, and target wedding budget.</p>
+          <p class="profile-s7">Update your names, celebration date, region, and target wedding budget.</p>
         </div>
 
-        <form onsubmit="saveProfileDetails(event)" style="display:flex; flex-direction:column; gap:13px;">
+        <form onsubmit="saveProfileDetails(event)" class="profile-s8">
           <div class="field">
             <label for="profCoupleNames">Couple Names</label>
             <input type="text" id="profCoupleNames" autocomplete="name" required />
@@ -139,10 +57,10 @@
 
           <div class="field">
             <label for="profEmailReadonly">Account Email</label>
-            <input type="email" id="profEmailReadonly" autocomplete="email" readonly style="opacity:0.78; cursor:default;" />
+            <input type="email" id="profEmailReadonly" autocomplete="email" readonly class="profile-s9" />
           </div>
 
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div class="profile-s10">
             <div class="field">
               <label for="profWeddingDate">Celebration Date</label>
               <input type="date" id="profWeddingDate" required />
@@ -159,7 +77,7 @@
             </div>
           </div>
 
-          <div style="display:grid; grid-template-columns:1.3fr 0.7fr; gap:12px;">
+          <div class="profile-s11">
             <div class="field">
               <label for="profBudget">Target Total Budget</label>
               <input type="number" id="profBudget" min="500" step="500" required />
@@ -173,18 +91,18 @@
             </div>
           </div>
 
-          <div style="display:flex; justify-content:flex-end; margin-top:4px;">
+          <div class="profile-s12">
             <button type="submit" class="btn-cedar" id="saveProfBtn">Save Changes</button>
           </div>
         </form>
       </section>
 
       <!-- RIGHT: SIGN-IN METHODS, PASSWORD & INVITATION LINK -->
-      <div style="display:flex; flex-direction:column; gap:20px;">
+      <div class="profile-s13">
         <section class="profile-card" aria-labelledby="connectedHeading">
           <h2 id="connectedHeading">Connected Sign-In</h2>
           <div class="connected-row">
-            <div style="display:flex; align-items:center; gap:10px;">
+            <div class="profile-s14">
               <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
                 <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
                 <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
@@ -192,26 +110,26 @@
                 <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
               </svg>
               <div>
-                <strong style="font-size:0.86rem;">Google Account</strong>
-                <div id="googleLinkSubtext" style="font-size:0.75rem; color:var(--muted);"></div>
+                <strong class="profile-s15">Google Account</strong>
+                <div id="googleLinkSubtext" class="profile-s16"></div>
               </div>
             </div>
             <div id="googleLinkAction"></div>
           </div>
 
-          <div style="border-top:1px solid var(--line); padding-top:12px;">
-            <strong style="font-size:0.84rem; display:block; margin-bottom:4px;">Private Guest RSVP Link</strong>
-            <p style="font-size:0.78rem; color:var(--muted); margin-bottom:8px;">Share this invitation link with your guests to collect attendance and dietary preferences.</p>
-            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-              <input type="text" id="profRsvpUrlInput" readonly aria-label="Your guest RSVP invitation link" style="flex:1; padding:8px 10px; border:1px solid var(--line-strong); border-radius:4px; background:var(--paper); font-size:0.8rem;" />
-              <button type="button" class="btn-ghost" style="padding:8px 13px; font-size:0.8rem;" onclick="copyRsvpLink()">Copy Link</button>
+          <div class="profile-s17">
+            <strong class="profile-s18">Private Guest RSVP Link</strong>
+            <p class="profile-s19">Share this invitation link with your guests to collect attendance and dietary preferences.</p>
+            <div class="profile-s20">
+              <input type="text" id="profRsvpUrlInput" readonly aria-label="Your guest RSVP invitation link" class="profile-s21" />
+              <button type="button" class="profile-s22 btn-ghost" onclick="copyRsvpLink()">Copy Link</button>
             </div>
           </div>
         </section>
 
         <section class="profile-card" aria-labelledby="securityHeading">
           <h2 id="securityHeading">Password &amp; Security</h2>
-          <form onsubmit="submitPasswordChange(event)" style="display:flex; flex-direction:column; gap:11px;">
+          <form onsubmit="submitPasswordChange(event)" class="profile-s23">
             <div class="field" id="currentPwFieldWrap">
               <label for="profCurrentPw">Current Password</label>
               <input type="password" id="profCurrentPw" autocomplete="current-password" placeholder="Enter current password" />
@@ -220,8 +138,8 @@
               <label for="profNewPw" id="profNewPwLabel">New Password</label>
               <input type="password" id="profNewPw" minlength="8" maxlength="128" autocomplete="new-password" placeholder="Minimum 8 characters" required />
             </div>
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:4px; flex-wrap:wrap;">
-              <button type="button" class="btn-ghost" style="color:var(--booked-ink); border-color:#F2C6C2;" onclick="signOutEverywhere('/')">Sign Out</button>
+            <div class="profile-s24">
+              <button type="button" class="profile-s25 btn-ghost" onclick="signOutEverywhere('/')">Sign Out</button>
               <button type="submit" class="btn-cedar" id="savePwBtn">Update Password</button>
             </div>
           </form>
@@ -259,7 +177,7 @@
         gAct.innerHTML = `<span class="pill pill-green">Connected</span>`;
       } else {
         gSub.textContent = "Connect Google for one-click sign-in";
-        gAct.innerHTML = `<a href="{{ url_for('auth.google_login', next='/profile') }}" class="btn-ghost" style="padding:6px 12px; font-size:0.78rem;">Connect</a>`;
+        gAct.innerHTML = `<a href="{{ url_for('auth.google_login', next='/profile') }}" class="profile-s26 btn-ghost">Connect</a>`;
       }
 
       const curWrap = document.getElementById("currentPwFieldWrap");

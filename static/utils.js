@@ -68,6 +68,13 @@ function safeId(value) {
 }
 
 // ---------- small data helpers ----------
+// "Mirla & Karim" -> "MK"   (used by the profile page's round badge)
+function coupleInitials(nameStr) {
+  var parts = String(nameStr || "").replace(/[&+]/g, " ").trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "3A";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase();
+}
 function hasCoords(obj) {
   if (!obj || obj.lat == null || obj.lon == null || obj.lat === "" || obj.lon === "") return false;
   return isFinite(Number(obj.lat)) && isFinite(Number(obj.lon));

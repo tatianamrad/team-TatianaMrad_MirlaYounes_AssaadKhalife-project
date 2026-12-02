@@ -2,555 +2,7 @@
 {% block title %}3a2belkon (عقْبَالْكُن) — Lebanese Wedding Venues Map &amp; Domain Search{% endblock %}
 {% block body_attrs %} class="map-viewport-body"{% endblock %}
 {% block extra_css %}
-  <style>
-    body.map-viewport-body {
-      height: 100vh;
-      overflow: clip;
-      display: flex;
-      flex-direction: column;
-      background: #E8E4DC;
-    }
-
-    /* ---------- Top Chained Domain-Based Search Bar (Zero Dropdown Menus!) ---------- */
-    .domain-filter-strip {
-      position: relative;
-      background: var(--paper);
-      border-bottom: 1px solid var(--line-strong);
-      padding: 10px clamp(14px, 2.5vw, 30px);
-      z-index: 45;
-      box-shadow: 0 4px 16px rgba(29, 28, 26, 0.06);
-    }
-
-    .domain-search-wrap {
-      max-width: 1380px;
-      margin: 0 auto;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .domain-search-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .domain-input-shell {
-      position: relative;
-      flex: 1;
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 6px;
-      background: #FFFFFF;
-      border: 1.5px solid var(--line-strong);
-      border-radius: 6px;
-      padding: 5px 11px;
-      min-height: 42px;
-      cursor: text;
-      transition: border-color 0.16s ease, box-shadow 0.16s ease;
-    }
-    .domain-input-shell:focus-within {
-      border-color: var(--cedar);
-      box-shadow: 0 0 0 3px rgba(44, 70, 57, 0.14);
-    }
-
-    .domain-input-icon {
-      color: var(--cedar);
-      font-size: 0.95rem;
-      margin-right: 2px;
-      user-select: none;
-    }
-
-    .inline-domain-chips {
-      display: inline-flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 5px;
-    }
-
-    .domain-token-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      background: var(--cedar-tint);
-      border: 1px solid var(--cedar);
-      color: var(--cedar-dark);
-      border-radius: 999px;
-      padding: 3px 9px;
-      font-size: 0.75rem;
-      font-weight: 700;
-      white-space: nowrap;
-    }
-
-    .chip-remove-btn {
-      background: none;
-      border: none;
-      color: var(--cedar-dark);
-      font-size: 0.76rem;
-      font-weight: 700;
-      cursor: pointer;
-      padding: 0 2px;
-      line-height: 1;
-    }
-    .chip-remove-btn:hover { color: var(--booked-ink); }
-
-    .domain-search-input {
-      flex: 1;
-      min-width: 190px;
-      border: none;
-      background: transparent;
-      padding: 4px 2px;
-      font-size: 0.87rem;
-      color: var(--ink);
-      outline: none;
-    }
-
-    /* Chained Step-by-Step Domain Builder Popover */
-    .domain-suggest-popover {
-      position: absolute;
-      top: calc(100% + 6px);
-      left: 0;
-      right: 0;
-      background: #FFFFFF;
-      border: 1px solid var(--line-strong);
-      border-radius: 8px;
-      box-shadow: var(--shadow-modal);
-      padding: 13px 16px;
-      z-index: 80;
-      display: none;
-      max-height: 330px;
-      overflow-y: auto;
-      cursor: default;
-    }
-    .domain-suggest-popover.open { display: block; }
-
-    .suggest-header-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 10px;
-      padding-bottom: 7px;
-      border-bottom: 1px solid var(--line);
-    }
-
-    .suggest-step-title {
-      font-size: 0.75rem;
-      font-weight: 700;
-      color: var(--cedar-dark);
-    }
-
-    .suggest-chips-wrap {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 7px;
-    }
-
-    .suggest-field-btn {
-      background: var(--paper);
-      border: 1px solid var(--line-strong);
-      border-radius: 6px;
-      padding: 7px 12px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      color: var(--ink);
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: all 0.14s ease;
-    }
-    .suggest-field-btn:hover {
-      background: var(--cedar-tint);
-      border-color: var(--cedar);
-      color: var(--cedar-dark);
-    }
-
-    .suggest-token-btn {
-      background: #FFFFFF;
-      border: 1px solid var(--line-strong);
-      border-radius: 999px;
-      padding: 5px 12px;
-      font-size: 0.78rem;
-      font-weight: 600;
-      color: var(--ink);
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      transition: all 0.14s ease;
-    }
-    .suggest-token-btn:hover {
-      background: var(--cedar);
-      border-color: var(--cedar);
-      color: #FFFFFF;
-    }
-
-    .domain-subbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-      font-size: 0.75rem;
-    }
-
-    /* ---------- Full-View Normal Slippy Map Stage (Mouse Drag + Wheel Zoom, 0 Arrows, 0 External Links) ---------- */
-        /* "#mainContent.fullmap-stage" (id + class) is stronger than style.css's "main, #mainContent" rule */
-    #mainContent.fullmap-stage {
-      flex: 1;
-      position: relative;
-      width: auto;
-      max-width: none;                                     /* style.css limits every <main> to 1140px */
-      padding: 0;
-      margin: 14px clamp(12px, 2vw, 28px) clamp(12px, 2vw, 24px);   /* space around the map */
-      border: 1px solid var(--lx-line);
-      border-radius: 18px;                                 /* rounded corners like the rest of the site */
-      box-shadow: var(--shadow-md);
-      overflow: clip;
-      background: #DCE6EB;
-      user-select: none;
-    }
-
-    .slippy-interact-surface {
-      position: absolute;
-      inset: 0;
-      z-index: 4;
-      cursor: grab;
-      touch-action: none;
-    }
-    .slippy-interact-surface.dragging {
-      cursor: grabbing;
-    }
-    
-   
-
-    .slippy-tiles-layer {
-      position: absolute;
-      inset: 0;
-      z-index: 2;
-      pointer-events: none;
-      overflow: hidden;
-    }
-
-    .slippy-tile {
-      position: absolute;
-      left: 0;
-      top: 0;
-      width: 256px;
-      height: 256px;
-      max-width: none;
-      pointer-events: none;
-      user-select: none;
-      -webkit-user-drag: none;
-      will-change: transform;
-    }
-
-    .gmap-pins-layer {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      z-index: 8;
-    }
-
-    .gmap-marker {
-      position: absolute;
-      transform: translate(-50%, -100%);
-      pointer-events: auto;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      background: none;
-      border: none;
-      transition: transform 0.14s ease;
-      z-index: 9;
-    }
-    .gmap-marker:hover, .gmap-marker.active {
-      transform: translate(-50%, -106%) scale(1.08);
-      z-index: 16;
-    }
-
-    .gmap-marker-label {
-      background: rgba(255, 255, 255, 0.97);
-      color: var(--ink);
-      border: 1px solid rgba(29, 28, 26, 0.28);
-      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
-      border-radius: 999px;
-      padding: 3px 10px;
-      font-size: 0.74rem;
-      font-weight: 700;
-      white-space: nowrap;
-      margin-bottom: 4px;
-    }
-    .gmap-marker.active .gmap-marker-label {
-      background: var(--cedar);
-      color: #FFFFFF;
-      border-color: var(--cedar-dark);
-    }
-
-    .map-top-left-bar {
-      position: absolute;
-      top: 12px;
-      left: 12px;
-      z-index: 18;
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      flex-wrap: wrap;
-      max-width: calc(100% - 90px);
-    }
-
-    .map-status-chip {
-      background: rgba(255, 255, 255, 0.95);
-      border: 1px solid var(--line-strong);
-      border-radius: 999px;
-      padding: 5px 12px;
-      font-size: 0.74rem;
-      font-weight: 700;
-      color: var(--open-ink);
-      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.1);
-    }
-
-    .map-float-btn {
-      background: rgba(255, 255, 255, 0.95);
-      border: 1px solid var(--line-strong);
-      border-radius: 999px;
-      padding: 5px 11px;
-      font-size: 0.74rem;
-      font-weight: 600;
-      color: var(--ink);
-      cursor: pointer;
-      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.1);
-    }
-    .map-float-btn:hover {
-      border-color: var(--cedar);
-      color: var(--cedar);
-      background: #FFFFFF;
-    }
-
-    /* Clean Zoom +/- Pill Only (Zero Pan Arrows!) */
-    .map-zoom-pill {
-      position: absolute;
-      bottom: 20px;
-      left: 16px;
-      z-index: 18;
-      display: flex;
-      flex-direction: column;
-      background: rgba(255, 255, 255, 0.96);
-      border: 1px solid var(--line-strong);
-      border-radius: 8px;
-      overflow: hidden;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
-    }
-
-    .zoom-btn {
-      width: 34px;
-      height: 34px;
-      border: none;
-      background: transparent;
-      font-size: 1.05rem;
-      font-weight: 700;
-      color: var(--ink);
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .zoom-btn + .zoom-btn {
-      border-top: 1px solid var(--line);
-    }
-    .zoom-btn:hover {
-      background: var(--cedar-tint);
-      color: var(--cedar);
-    }
-
-    /* ---------- Right-Side Related Info Tab (ONLY Opens When Clicking a Venue!) ---------- */
-    .venue-right-tab {
-      position: absolute;
-      top: 0;
-      right: 0;
-      bottom: 0;
-      width: 400px;
-      max-width: 92vw;
-      background: var(--paper);
-      border-left: 1px solid var(--line-strong);
-      box-shadow: -12px 0 36px rgba(20, 19, 17, 0.18);
-      z-index: 26;
-      transform: translateX(104%);
-      visibility: hidden;
-      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.24s;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-    .venue-right-tab.open {
-      transform: translateX(0);
-      visibility: visible;
-    }
-
-    .right-tab-header {
-      padding: 14px 18px;
-      background: #FFFFFF;
-      border-bottom: 1px solid var(--line);
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 10px;
-    }
-
-    .right-tab-scroll {
-      flex: 1;
-      overflow-y: auto;
-      padding: 16px 18px 24px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-
-    .right-tab-sketch {
-      background: #FFFFFF;
-      border: 1px solid var(--line);
-      border-radius: 6px;
-      padding: 12px;
-      text-align: center;
-    }
-    .right-tab-sketch img { width: 100%; height: 150px; object-fit: contain; margin: 0 auto; }
-
-    .right-tab-box {
-      background: #FFFFFF;
-      border: 1px solid var(--line-strong);
-      border-radius: 6px;
-      padding: 13px 14px;
-    }
-
-    /* ---------- Bottom Pull-Up Button & FULL-MAP-COVERING List Sheet ---------- */
-    .pullup-bottom-btn {
-      position: absolute;
-      bottom: 16px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 22;
-      background: var(--cedar);
-      color: #FFFFFF;
-      border: 1px solid var(--cedar-dark);
-      border-radius: 999px;
-      padding: 11px 24px;
-      font-size: 0.86rem;
-      font-weight: 700;
-      cursor: pointer;
-      box-shadow: 0 10px 28px rgba(20, 19, 17, 0.28);
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      transition: background 0.18s ease, transform 0.18s ease;
-    }
-    .pullup-bottom-btn:hover {
-      background: var(--cedar-dark);
-      transform: translateX(-50%) translateY(-2px);
-    }
-
-    .pullup-list-sheet {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      background: var(--paper-warm);
-      z-index: 34;
-      transform: translateY(100%);
-      visibility: hidden;
-      pointer-events: none;
-      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.26s;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-    .pullup-list-sheet.open {
-      transform: translateY(0);
-      visibility: visible;
-      pointer-events: auto;
-    }
-    
-    /* List view: the page scrolls like a normal page, so the header and the
-       search bar scroll away instead of staying stuck at the top.
-       "list-open" is put on <body> by setPullUpListOpen() below. */
-    body.map-viewport-body.list-open { height: auto; overflow: visible; }
-    body.list-open .fullmap-stage { overflow: visible; }
-    body.list-open .fullmap-stage > :not(.pullup-list-sheet) { display: none; }   /* hide the map while the list shows */
-    body.list-open .pullup-list-sheet { position: static; height: auto; transition: none; }
-    body.list-open .pullup-sheet-body { overflow: visible; }
-    .pullup-sheet-header {
-      background: #FFFFFF;
-      padding: 12px clamp(16px, 3vw, 32px);
-      border-bottom: 1px solid var(--line-strong);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-
-    .pullup-sheet-body {
-      flex: 1;
-      overflow-y: auto;
-      padding: 22px clamp(16px, 3vw, 34px) 36px;
-    }
-
-    .venues-grid {
-      max-width: 1320px;
-      margin: 0 auto;
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 20px;
-    }
-
-    .venue-card {
-      background: #FFFFFF;
-      border: 1px solid var(--line-strong);
-      border-radius: 6px;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      box-shadow: var(--shadow-soft);
-    }
-
-    .venue-illustration-box {
-      background: var(--paper);
-      padding: 14px 16px 8px;
-      border-bottom: 1px solid var(--line);
-      text-align: center;
-    }
-    .venue-illustration-box img { width: 100%; height: 150px; object-fit: contain; margin: 0 auto; }
-
-    .venue-card-body {
-      padding: 16px 18px 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      flex: 1;
-    }
-
-    .vendor-card {
-      background: #FFFFFF;
-      border: 1px solid var(--line-strong);
-      border-radius: 6px;
-      padding: 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-      box-shadow: var(--shadow-soft);
-    }
-
-    @media (max-width: 960px) {
-      .venues-grid { grid-template-columns: repeat(2, 1fr); }
-    }
-    @media (max-width: 680px) {
-      .domain-search-row { flex-wrap: wrap; }
-      .venues-grid { grid-template-columns: 1fr; }
-      .venue-right-tab { width: 100%; max-width: 100vw; }
-    }
-  </style>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/map.css') }}" />
 {% endblock %}
 
 {% block skip_link %}
@@ -595,12 +47,12 @@
           <input type="hidden" name="q" id="compiledDomainQueryInput" value="" />
           <div class="domain-suggest-popover" id="domainSuggestPopover" role="region" aria-label="Step-by-step domain filter suggestions"></div>
         </div>
-        <button type="submit" class="btn-cedar" style="padding:9px 18px; white-space:nowrap;">Search</button>
-        <button type="button" class="btn-ghost" style="padding:9px 14px; white-space:nowrap;" onclick="clearAllDomainRules()">Reset</button>
+        <button type="submit" class="map-s1 btn-cedar">Search</button>
+        <button type="button" class="map-s2 btn-ghost" onclick="clearAllDomainRules()">Reset</button>
       </form>
 
-      <div class="domain-subbar" style="justify-content:flex-end;">
-        <output id="domainMatchSummary" style="font-weight:700; color:var(--cedar);"></output>
+      <div class="map-s3 domain-subbar">
+        <output id="domainMatchSummary" class="map-s4"></output>
       </div>
     </div>
   </section>
@@ -608,10 +60,10 @@
   <!-- FULL-VIEW INTERACTIVE MAP STAGE -->
   <main class="fullmap-stage" id="mainContent">
     <div class="slippy-tiles-layer" id="slippyTilesLayer" aria-hidden="true"></div>
-    <div class="map-attribution" style="position:absolute; right:6px; bottom:6px; z-index:5; font-size:11px; padding:2px 6px; border-radius:4px; background:rgba(255,255,255,0.85); color:#333;">
+    <div class="map-s5 map-attribution">
       Map data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors &middot; Imagery &copy; Esri
     </div>
-        <div class="map-zoom-hint" id="mapZoomHint" aria-hidden="true">Hold Ctrl and scroll to zoom</div>
+        
     <div class="slippy-interact-surface" id="slippyInteractSurface" aria-label="Interactive Lebanon wedding venues map — drag to pan, scroll to zoom"></div>
 
     <!-- Essential Map View Controls Only -->
@@ -619,6 +71,15 @@
       <button type="button" class="map-float-btn" onclick="toggleMapType()" id="gmapTypeBtn">🛰️ Satellite</button>
       <button type="button" class="map-float-btn" onclick="resetLebanonOverview()">↺ Reset View</button>
     </div>
+    
+    <!-- What the pin colours mean (same colours as renderMapPins: red, green, brown) -->
+    <ul class="map-legend" aria-label="What the pin colours mean">
+      <li><span class="map-legend-dot map-legend-dot--ours" aria-hidden="true"></span>On 3a2belkon: calendar, vendors &amp; prices</li>
+      <li><span class="map-legend-dot map-legend-dot--online" aria-hidden="true"></span>Found online: not on 3a2belkon yet</li>
+      {% if current_user and current_user.wedding %}
+      <li><span class="map-legend-dot map-legend-dot--custom" aria-hidden="true"></span>Your own venues</li>
+      {% endif %}
+    </ul>
 
     <!-- Minimal +/- Zoom Pill (Zero Pan Arrows!) -->
     <div class="map-zoom-pill" role="group" aria-label="Map zoom controls">
@@ -633,10 +94,10 @@
     <aside class="venue-right-tab" id="venueRightTab" aria-label="Selected venue details and calendar" aria-live="polite">
       <header class="right-tab-header">
         <div>
-          <span class="spaced-caps" id="rtRegionSetting" style="font-size:0.63rem;"></span>
-          <h2 id="rtVenueName" style="font-family:var(--serif); font-weight:400; font-size:1.32rem; line-height:1.2; margin-top:2px;"></h2>
+          <span class="map-s6 spaced-caps" id="rtRegionSetting"></span>
+          <h2 id="rtVenueName" class="map-s7"></h2>
         </div>
-        <button type="button" class="btn-ghost" style="padding:5px 10px; font-size:0.8rem;" aria-label="Close venue info tab" onclick="closeVenueRightTab()">✕ Close</button>
+        <button type="button" class="map-s8 btn-ghost" aria-label="Close venue info tab" onclick="closeVenueRightTab()">✕ Close</button>
       </header>
       <div class="right-tab-scroll" id="venueRightTabBody"></div>
     </aside>
@@ -656,12 +117,12 @@
     <!-- PULL-UP LIST SHEET (Covers 100% of the Map Area Below the Top Domain Search Bar!) -->
     <section class="pullup-list-sheet" id="pullUpListSheet" aria-labelledby="pullUpSheetHeading">
       <header class="pullup-sheet-header">
-        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <h2 id="pullUpSheetHeading" style="font-family:var(--serif); font-weight:400; font-size:1.18rem;">Directory List View</h2>
+        <div class="map-s9">
+          <h2 id="pullUpSheetHeading" class="map-s10">Directory List View</h2>
           <button type="button" class="preset-tag" id="sheetVenuesTabBtn" onclick="switchListDirectoryMode('venues')">Lebanese Venues (<span id="sheetVenueCount">6</span>)</button>
           <button type="button" class="preset-tag" id="sheetVendorsTabBtn" onclick="switchListDirectoryMode('vendors')">Contracted Vendors (<span id="sheetVendorCount">12</span>)</button>
         </div>
-        <button type="button" class="btn-cedar" style="padding:8px 16px; font-size:0.82rem;" onclick="setPullUpListOpen(false)">
+        <button type="button" class="map-s11 btn-cedar" onclick="setPullUpListOpen(false)">
           ▼ Return to Full Map
         </button>
       </header>
@@ -674,25 +135,25 @@
 
   <!-- In-Page Couple Sign In / Register Popup Modal -->
   <div class="backdrop" id="authPopupModal" onclick="if(event.target===this)closeAuthPopupModal()">
-    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="authPopupTitle" style="max-width:460px;">
+    <section class="map-s12 modal" role="dialog" aria-modal="true" aria-labelledby="authPopupTitle">
       <header class="modal-top">
         <div>
-          <span class="spaced-caps" style="font-size:0.63rem;">3a2belkon Account</span>
-          <h2 id="authPopupTitle" style="font-family:var(--serif); font-weight:400; font-size:1.22rem;">Sign In to Continue</h2>
+          <span class="map-s6 spaced-caps">3a2belkon Account</span>
+          <h2 id="authPopupTitle" class="map-s13">Sign In to Continue</h2>
         </div>
-        <button type="button" class="btn-ghost" style="padding:5px 11px;" aria-label="Close sign in dialog" onclick="closeAuthPopupModal()">✕</button>
+        <button type="button" class="map-s14 btn-ghost" aria-label="Close sign in dialog" onclick="closeAuthPopupModal()">✕</button>
       </header>
-      <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
-        <div style="display:grid; grid-template-columns:1fr 1fr; border:1px solid var(--line-strong); border-radius:4px; overflow:hidden; background:var(--paper-warm);" role="tablist" aria-label="Sign in or create account">
-          <button type="button" id="popTabLoginBtn" role="tab" aria-selected="true" onclick="switchAuthPopupMode('login')" style="padding:9px 10px; border:none; background:var(--cedar); color:#FFFFFF; font-size:0.82rem; font-weight:700; cursor:pointer;">Sign In</button>
-          <button type="button" id="popTabRegisterBtn" role="tab" aria-selected="false" onclick="switchAuthPopupMode('register')" style="padding:9px 10px; border:none; background:transparent; color:var(--ink-soft); font-size:0.82rem; font-weight:600; cursor:pointer;">Create Account</button>
+      <div class="map-s15 modal-body">
+        <div class="map-s16" role="tablist" aria-label="Sign in or create account">
+          <button type="button" id="popTabLoginBtn" role="tab" aria-selected="true" onclick="switchAuthPopupMode('login')" class="map-s17">Sign In</button>
+          <button type="button" id="popTabRegisterBtn" role="tab" aria-selected="false" onclick="switchAuthPopupMode('register')" class="map-s18">Create Account</button>
         </div>
 
-        <div id="popAuthError" role="alert" style="display:none; padding:9px 12px; border-radius:4px; background:var(--booked-bg); border:1px solid #F2C6C2; color:var(--booked-ink); font-size:0.8rem; font-weight:600;"></div>
+        <div id="popAuthError" role="alert" class="map-s19"></div>
 
         <!-- SIGN IN PANEL -->
-        <div id="popLoginPanel" style="display:flex; flex-direction:column; gap:11px;">
-          <a href="{{ url_for('auth.google_login', next='/map') }}" style="display:inline-flex; align-items:center; justify-content:center; gap:9px; width:100%; padding:10px 14px; border-radius:6px; border:1px solid var(--line-strong); background:#FFFFFF; color:var(--ink); font-size:0.84rem; font-weight:700;">
+        <div id="popLoginPanel" class="map-s20">
+          <a href="{{ url_for('auth.google_login', next='/map') }}" class="map-s21">
             <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
               <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
               <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
@@ -701,8 +162,8 @@
             </svg>
             <span>Continue with Google</span>
           </a>
-          <p style="text-align:center; font-size:0.74rem; color:var(--muted);">— or sign in with email —</p>
-          <form onsubmit="submitPopupLogin(event)" style="display:flex; flex-direction:column; gap:10px;">
+          <p class="map-s22">— or sign in with email —</p>
+          <form onsubmit="submitPopupLogin(event)" class="map-s23">
             <div class="field">
               <label for="popLoginEmail">Email Address</label>
               <input type="email" id="popLoginEmail" inputmode="email" autocomplete="email" placeholder="name@example.com" required />
@@ -711,13 +172,13 @@
               <label for="popLoginPassword">Password</label>
               <input type="password" id="popLoginPassword" minlength="8" maxlength="128" autocomplete="current-password" placeholder="Enter your password" required />
             </div>
-            <button type="submit" class="btn-cedar" id="popLoginSubmitBtn" style="margin-top:2px;">Sign In &amp; Continue</button>
+            <button type="submit" class="map-s24 btn-cedar" id="popLoginSubmitBtn">Sign In &amp; Continue</button>
           </form>
         </div>
 
         <!-- REGISTER PANEL -->
-        <div id="popRegisterPanel" style="display:none; flex-direction:column; gap:10px;">
-          <a href="{{ url_for('auth.google_login', next='/map') }}" style="display:inline-flex; align-items:center; justify-content:center; gap:9px; width:100%; padding:10px 14px; border-radius:6px; border:1px solid var(--line-strong); background:#FFFFFF; color:var(--ink); font-size:0.84rem; font-weight:700;">
+        <div id="popRegisterPanel" class="map-s25">
+          <a href="{{ url_for('auth.google_login', next='/map') }}" class="map-s21">
             <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
               <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
               <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
@@ -726,7 +187,7 @@
             </svg>
             <span>Sign up with Google</span>
           </a>
-          <form onsubmit="submitPopupRegister(event)" style="display:flex; flex-direction:column; gap:10px;">
+          <form onsubmit="submitPopupRegister(event)" class="map-s23">
             <div class="field">
               <label for="popRegNames">Couple Names</label>
               <input type="text" id="popRegNames" autocomplete="name" placeholder="Layla &amp; Karim" required />
@@ -739,7 +200,7 @@
               <label for="popRegPassword">Password</label>
               <input type="password" id="popRegPassword" minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters" required />
             </div>
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div class="map-s26">
               <div class="field">
                 <label for="popRegDate">Preferred Wedding Date</label>
                 <input type="date" id="popRegDate" value="2027-08-28" required />
@@ -760,7 +221,7 @@
               <label for="popRegBudget">Estimated Budget (USD)</label>
               <input type="number" id="popRegBudget" value="35000" min="1000" step="500" required />
             </div>
-            <button type="submit" class="btn-cedar" id="popRegSubmitBtn" style="margin-top:2px;">Create Account &amp; Continue</button>
+            <button type="submit" class="map-s24 btn-cedar" id="popRegSubmitBtn">Create Account &amp; Continue</button>
           </form>
         </div>
       </div>
@@ -772,19 +233,19 @@
     <section class="modal" role="dialog" aria-modal="true" aria-labelledby="provChatTitle">
       <header class="modal-top">
         <div>
-          <span class="spaced-caps" style="font-size:0.63rem;">Exclusive 3a2belkon Messaging · Off-Platform Disabled</span>
-          <h2 id="provChatTitle" style="font-family:var(--serif); font-weight:400; font-size:1.18rem;">Message Provider</h2>
+          <span class="map-s6 spaced-caps">Exclusive 3a2belkon Messaging · Off-Platform Disabled</span>
+          <h2 id="provChatTitle" class="map-s10">Message Provider</h2>
         </div>
-        <button type="button" class="btn-ghost" style="padding:5px 11px;" aria-label="Close provider messaging dialog" onclick="closeProviderChatModal()">✕</button>
+        <button type="button" class="map-s14 btn-ghost" aria-label="Close provider messaging dialog" onclick="closeProviderChatModal()">✕</button>
       </header>
-      <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
-        <p style="font-size:0.78rem; color:var(--ink-soft); background:var(--cedar-tint); border:1px solid var(--cedar); border-radius:4px; padding:8px 11px;">
+      <div class="map-s15 modal-body">
+        <p class="map-s27">
           🔒 All vendor inquiries, quotes, and Raaboun terms are communicated <strong>exclusively inside 3a2belkon</strong> and saved to your private Dashboard.
         </p>
-        <div id="provChatLog" role="log" aria-live="polite" style="height:210px; overflow-y:auto; background:#FFFFFF; border:1px solid var(--line-strong); border-radius:6px; padding:12px; display:flex; flex-direction:column; gap:8px; font-size:0.83rem;"></div>
-        <form onsubmit="submitProviderChatOnMap(event)" style="display:flex; gap:8px;">
+        <div id="provChatLog" role="log" aria-live="polite" class="map-s28"></div>
+        <form onsubmit="submitProviderChatOnMap(event)" class="map-s29">
           <label for="providerChatInput" class="sr-only">Write your message to this provider on 3a2belkon</label>
-          <input type="text" id="providerChatInput" maxlength="600" placeholder="Ask about date availability, guest packages, or Raaboun..." required style="flex:1; padding:9px 11px; border:1px solid var(--line-strong); border-radius:4px; font-size:0.84rem; background:#FFFFFF;" />
+          <input type="text" id="providerChatInput" maxlength="600" placeholder="Ask about date availability, guest packages, or Raaboun..." required class="map-s30" />
           <button type="submit" class="btn-cedar" id="sendProvMsgBtn">Send</button>
         </form>
       </div>
@@ -1033,14 +494,14 @@
         box.innerHTML = `
           <div class="suggest-header-bar">
             <span class="suggest-step-title">Matching domain rules for "${escapeHtml(typed)}" (click to add, then keep adding):</span>
-            <button type="button" class="preset-tag" style="padding:2px 9px; font-size:0.72rem;" data-action="close-domain-popover">Done ✓</button>
+            <button type="button" class="map-s31 preset-tag" data-action="close-domain-popover">Done ✓</button>
           </div>
           <div class="suggest-chips-wrap">
             ${matches.slice(0, 12).map(m => `
               <button type="button" class="suggest-token-btn" data-action="add-domain-value" data-expr="${escapeHtml(m.expr)}" data-label="${escapeHtml(m.label)}">
                 <span>${escapeHtml(m.icon)} ${escapeHtml(m.groupTitle)}: <strong>${escapeHtml(m.label)}</strong></span>
               </button>
-            `).join("") || `<span style="font-size:0.78rem; color:var(--muted);">Press Enter to search free-text keyword <strong>"${escapeHtml(typed)}"</strong>.</span>`}
+            `).join("") || `<span class="map-s32">Press Enter to search free-text keyword <strong>"${escapeHtml(typed)}"</strong>.</span>`}
           </div>
         `;
         return;
@@ -1054,9 +515,9 @@
           box.innerHTML = `
             <div class="suggest-header-bar">
               <span class="suggest-step-title">${escapeHtml(group.icon)} Choose ${escapeHtml(group.title)}:</span>
-              <div style="display:flex; gap:6px;">
-                <button type="button" class="preset-tag" style="padding:2px 9px; font-size:0.72rem;" data-action="back-domain-fields">← Back to Fields</button>
-                <button type="button" class="preset-tag" style="padding:2px 9px; font-size:0.72rem;" data-action="close-domain-popover">Done ✓</button>
+              <div class="map-s33">
+                <button type="button" class="map-s31 preset-tag" data-action="back-domain-fields">← Back to Fields</button>
+                <button type="button" class="map-s31 preset-tag" data-action="close-domain-popover">Done ✓</button>
               </div>
             </div>
             <div class="suggest-chips-wrap">
@@ -1064,7 +525,7 @@
                 <button type="button" class="suggest-token-btn" data-action="add-domain-value" data-expr="${escapeHtml(v.expr)}" data-label="${escapeHtml(v.label)}">
                   + ${escapeHtml(v.label)}
                 </button>
-              `).join("") || `<span style="font-size:0.78rem; color:var(--muted);">All options in this category are already in your domain.</span>`}
+              `).join("") || `<span class="map-s32">All options in this category are already in your domain.</span>`}
             </div>
           `;
           return;
@@ -1082,13 +543,13 @@
       box.innerHTML = `
         <div class="suggest-header-bar">
           <span class="suggest-step-title">${escapeHtml(stepPrompt)}</span>
-          <button type="button" class="preset-tag" style="padding:2px 9px; font-size:0.72rem;" data-action="close-domain-popover">Done ✓</button>
+          <button type="button" class="map-s31 preset-tag" data-action="close-domain-popover">Done ✓</button>
         </div>
         <div class="suggest-chips-wrap">
           ${tree.map(g => `
             <button type="button" class="suggest-field-btn" data-action="pick-domain-field" data-field="${escapeHtml(g.key)}">
               <span>${escapeHtml(g.icon)} ${escapeHtml(g.title)}</span>
-              <span style="color:var(--muted); font-size:0.72rem;">▸</span>
+              <span class="map-s34">▸</span>
             </button>
           `).join("")}
         </div>
@@ -1276,14 +737,7 @@
         }
       }
     }
-        // Shows "Hold Ctrl and scroll to zoom" in the middle of the map for 1.5 seconds
-    let zoomHintTimer = null;
-    function showZoomHint() {
-      const hint = document.getElementById("mapZoomHint");
-      hint.classList.add("show");
-      clearTimeout(zoomHintTimer);
-      zoomHintTimer = setTimeout(() => hint.classList.remove("show"), 1500);
-    }
+   
 
     function initSlippyMapInteractions() {
       const surf = document.getElementById("slippyInteractSurface");
@@ -1451,9 +905,9 @@
             region: p.city || "Lebanon",
             addressQuery: p.formatted || p.name,
             setting: "Lebanese Wedding Venue",
-            cap: "Available on 3a2belkon",
+            cap: "Not listed",
             usd: 0,
-            nextOpen: "Available on 3a2belkon",
+            nextOpen: "Not on 3a2belkon yet",
             lat: p.lat,
             lon: p.lon,
             sketch: "/static/assets/hero_lebanese_estate.jpg",
@@ -1632,14 +1086,14 @@
           if (!p) return "";
           const safePid = escapeHtml(safeId(p.id));
           return `
-            <li style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:7px 0; border-bottom:1px solid var(--line); font-size:0.8rem;">
+            <li class="map-s35">
               <div>
                 <strong>${escapeHtml(p.name)}</strong>
-                <div style="font-size:0.72rem; color:var(--muted);">${escapeHtml(p.cat)} · ${escapeHtml(formatMoney(p.price))} ${escapeHtml(p.unit)}</div>
+                <div class="map-s36">${escapeHtml(p.cat)} · ${escapeHtml(formatMoney(p.price))} ${escapeHtml(p.unit)}</div>
               </div>
-              <div style="display:flex; gap:5px;">
-                <button type="button" class="preset-tag" style="padding:3px 8px; font-size:0.7rem;" data-action="add-domain-value" data-expr="${escapeHtml(p.name)}" data-label="${escapeHtml(p.name)}" title="Add this vendor to domain filter">+ Domain</button>
-                <button type="button" class="preset-tag" style="padding:3px 9px; font-size:0.7rem; color:var(--cedar); border-color:var(--cedar);" data-action="open-provider-chat" data-id="${safePid}">💬 Message</button>
+              <div class="map-s37">
+                <button type="button" class="map-s38 preset-tag" data-action="add-domain-value" data-expr="${escapeHtml(p.name)}" data-label="${escapeHtml(p.name)}" title="Add this vendor to domain filter">+ Domain</button>
+                <button type="button" class="map-s39 preset-tag" data-action="open-provider-chat" data-id="${safePid}">💬 Message</button>
               </div>
             </li>
           `;
@@ -1647,7 +1101,7 @@
 
         vendorsHtml = `
           <section class="right-tab-box" aria-label="Contracted vendors">
-            <h3 style="font-family:var(--serif); font-weight:400; font-size:1rem; margin-bottom:6px;">Contracted Vendors (Liste Agréée)</h3>
+            <h3 class="map-s40">Contracted Vendors (Liste Agréée)</h3>
             <ul>${rosterItems}</ul>
           </section>
         `;
@@ -1670,18 +1124,18 @@
         }
         calendarHtml = `
           <section class="right-tab-box" aria-label="Public availability calendar">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-              <h3 style="font-family:var(--serif); font-weight:400; font-size:1rem;">Availability Calendar</h3>
-              <div style="display:flex; align-items:center; gap:5px;">
-                <button type="button" class="preset-tag" style="padding:2px 8px;" data-action="step-cal" data-dir="-1" aria-label="Previous month">◀</button>
-                <strong style="font-size:0.78rem;">${escapeHtml(m.name)}</strong>
-                <button type="button" class="preset-tag" style="padding:2px 8px;" data-action="step-cal" data-dir="1" aria-label="Next month">▶</button>
+            <div class="map-s41">
+              <h3 class="map-s42">Availability Calendar</h3>
+              <div class="map-s43">
+                <button type="button" class="map-s44 preset-tag" data-action="step-cal" data-dir="-1" aria-label="Previous month">◀</button>
+                <strong class="map-s45">${escapeHtml(m.name)}</strong>
+                <button type="button" class="map-s44 preset-tag" data-action="step-cal" data-dir="1" aria-label="Next month">▶</button>
               </div>
             </div>
             <div class="cal-grid">${cells}</div>
-            <div style="margin-top:10px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-              <span style="font-size:0.76rem; color:var(--muted);">${mapView.pickedIso ? "Selected: " + escapeHtml(mapView.pickedIso) : "Click an open white date"}</span>
-              <button type="button" class="btn-cedar" style="padding:7px 12px; font-size:0.78rem;" data-action="reserve-date" data-id="${vid}">
+            <div class="map-s46">
+              <span class="map-s47">${mapView.pickedIso ? "Selected: " + escapeHtml(mapView.pickedIso) : "Click an open white date"}</span>
+              <button type="button" class="map-s48 btn-cedar" data-action="reserve-date" data-id="${vid}">
                 Reserve Selected Date
               </button>
             </div>
@@ -1690,24 +1144,25 @@
       }
 
       const actionButtons = v.isPrivateCustom
-        ? `<span class="pill pill-amber" style="width:100%; justify-content:center;">Custom property added by you · No platform messaging</span>
-           <a href="/dashboard?tab=shortlist" class="btn-cedar" style="flex:1;">💍 Manage in Dashboard</a>`
+        ? `<span class="map-s49 pill pill-amber">Custom property added by you · No platform messaging</span>
+           <a href="/dashboard?tab=shortlist" class="map-s50 btn-cedar">💍 Manage in Dashboard</a>`
         : (v.isLivePlace
-            ? `<button type="button" class="btn-cedar" style="flex:1; padding:8px 12px; font-size:0.8rem;" data-action="open-provider-chat" data-id="${vid}" data-name="${escapeHtml(v.name)}" data-city="${escapeHtml(v.region)}">💬 Message Venue</button>`
-            : `<button type="button" class="btn-ghost" style="padding:8px 12px; font-size:0.8rem;" data-action="open-provider-chat" data-id="${vid}" data-name="${escapeHtml(v.name)}" data-city="${escapeHtml(v.region)}">💬 Message Venue</button>
-               <button type="button" class="btn-ghost" style="flex:1; padding:8px 12px; font-size:0.8rem;" data-action="toggle-save" data-id="${vid}">${escapeHtml(saveLabel)}</button>`);
+            ? `<button type="button" class="map-s51 btn-cedar" data-action="open-provider-chat" data-id="${vid}" data-name="${escapeHtml(v.name)}" data-city="${escapeHtml(v.region)}">💬 Message Venue</button>`
+            : `<button type="button" class="map-s52 btn-ghost" data-action="open-provider-chat" data-id="${vid}" data-name="${escapeHtml(v.name)}" data-city="${escapeHtml(v.region)}">💬 Message Venue</button>
+               <button type="button" class="map-s51 btn-ghost" data-action="toggle-save" data-id="${vid}">${escapeHtml(saveLabel)}</button>`);
 
       document.getElementById("venueRightTabBody").innerHTML = `
         ${sketchBlock}
         <section class="right-tab-box" aria-label="Estate summary">
-          <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:6px;">
-            <strong style="color:var(--cedar); font-size:0.98rem;">${escapeHtml(priceText)}</strong>
+          <div class="map-s53">
+            <strong class="map-s54">${escapeHtml(priceText)}</strong>
             <span class="pill pill-green">${escapeHtml(v.nextOpen || "Available")}</span>
           </div>
-          <p style="font-size:0.83rem; color:var(--ink-soft); margin-bottom:4px;"><strong>Capacity:</strong> ${escapeHtml(v.cap)}</p>
-          <p style="font-size:0.8rem; color:var(--muted); margin-bottom:10px;"><strong>Location:</strong> ${escapeHtml(v.addressQuery)}</p>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="btn-cedar" style="padding:8px 13px; font-size:0.8rem;" data-action="zoom-selected" data-id="${vid}">🔎 Zoom In</button>
+          <p class="map-s55"><strong>Capacity:</strong> ${escapeHtml(v.cap)}</p>
+          <p class="map-s56"><strong>Location:</strong> ${escapeHtml(v.addressQuery)}</p>
+          ${v.isLivePlace ? `<p class="map-online-note">We found this place online. It isn't a 3a2belkon venue yet, so it has no availability calendar, vendor list or prices here.</p>` : ""}
+          <div class="map-s57">
+            <button type="button" class="map-s58 btn-cedar" data-action="zoom-selected" data-id="${vid}">🔎 Zoom In</button>
             ${actionButtons}
           </div>
         </section>
@@ -1755,8 +1210,8 @@
       if (isVenues) {
         const list = allVenuesList;
         if (!list.length) {
-          grid.innerHTML = `<article style="grid-column:1/-1; background:#FFFFFF; border:1px solid var(--line-strong); border-radius:6px; padding:34px; text-align:center;">
-            <h3 style="font-family:var(--serif); font-weight:400; margin-bottom:8px;">No venue matches "${escapeHtml(app.domainQuery)}"</h3>
+          grid.innerHTML = `<article class="map-s59">
+            <h3 class="map-s60">No venue matches "${escapeHtml(app.domainQuery)}"</h3>
             <button type="button" class="btn-ghost" onclick="clearAllDomainRules()">Reset Filters</button>
           </article>`;
           return;
@@ -1771,8 +1226,8 @@
           const saveLabel = saved ? "★ Saved" : "☆ Save";
           const priceBadge = v.isLivePlace ? "Available via 3a2belkon" : `From ${formatMoney(v.usd)}`;
           const rosterMeta = v.isLivePlace
-            ? `<div style="font-size:0.77rem; color:var(--ink-soft); border-top:1px solid var(--line); padding-top:8px;">${escapeHtml(v.addressQuery)}</div>`
-            : `<div style="font-size:0.77rem; color:var(--ink-soft); border-top:1px solid var(--line); padding-top:8px;">
+            ? `<div class="map-s61">${escapeHtml(v.addressQuery)}</div>`
+            : `<div class="map-s61">
                 <div><strong>Traiteur:</strong> ${escapeHtml(trs)}</div>
                 <div><strong>Photo:</strong> ${escapeHtml(phs)}</div>
                 <div><strong>Zaffe:</strong> ${escapeHtml(zfs)}</div>
@@ -1784,21 +1239,21 @@
           return `
             <article class="venue-card">
               <figure class="venue-illustration-box">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                  <span style="font-size:0.71rem; font-weight:700; text-transform:uppercase; letter-spacing:0.07em; color:var(--ink-soft);">${escapeHtml(v.region)}</span>
+                <div class="map-s62">
+                  <span class="map-s63">${escapeHtml(v.region)}</span>
                   <span class="pill pill-green">${escapeHtml(v.nextOpen)}</span>
                 </div>
                 <img src="${escapeHtml(v.sketch)}" alt="${escapeHtml(v.name)} illustration" class="ink-sketch" loading="lazy" />
               </figure>
               <div class="venue-card-body">
-                <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px;">
-                  <h3 style="font-family:var(--serif); font-weight:400; font-size:1.22rem;">${escapeHtml(v.name)}</h3>
-                  <strong style="color:var(--cedar); font-size:0.84rem;">${escapeHtml(priceBadge)}</strong>
+                <div class="map-s64">
+                  <h3 class="map-s13">${escapeHtml(v.name)}</h3>
+                  <strong class="map-s65">${escapeHtml(priceBadge)}</strong>
                 </div>
-                <p style="font-size:0.8rem; color:var(--muted);">${escapeHtml(v.setting)} · ${escapeHtml(v.cap)}</p>
+                <p class="map-s66">${escapeHtml(v.setting)} · ${escapeHtml(v.cap)}</p>
                 ${rosterMeta}
-                <div style="margin-top:auto; padding-top:8px; display:flex; gap:6px; flex-wrap:wrap;">
-                  <button type="button" class="btn-cedar" style="flex:1;" data-action="inspect-on-map" data-id="${vid}">Show on Map</button>
+                <div class="map-s67">
+                  <button type="button" class="map-s50 btn-cedar" data-action="inspect-on-map" data-id="${vid}">Show on Map</button>
                   <button type="button" class="btn-ghost" data-action="open-provider-chat" data-id="${vid}" data-name="${escapeHtml(v.name)}" data-city="${escapeHtml(v.region)}">💬 Message</button>
                   ${saveBtnHtml}
                 </div>
@@ -1811,8 +1266,8 @@
         const titles = { traiteur: "Traiteur & Gastronomy", photographer: "Photography & Cinema", zaffe: "Zaffe & Folklore" };
 
         if (!list.length) {
-          grid.innerHTML = `<article style="grid-column:1/-1; background:#FFFFFF; border:1px solid var(--line-strong); border-radius:6px; padding:34px; text-align:center;">
-            <h3 style="font-family:var(--serif); font-weight:400; margin-bottom:8px;">No vendor matches domain "${escapeHtml(app.domainQuery)}"</h3>
+          grid.innerHTML = `<article class="map-s59">
+            <h3 class="map-s60">No vendor matches domain "${escapeHtml(app.domainQuery)}"</h3>
             <button type="button" class="btn-ghost" onclick="clearAllDomainRules()">Reset Domain Filter</button>
           </article>`;
           return;
@@ -1824,17 +1279,17 @@
           const mapDomainUrl = buildCleanFilterUrl("/map", { q: p.name }, "");
           return `
             <article class="vendor-card">
-              <div style="display:flex; justify-content:space-between; align-items:center;">
-                <span class="spaced-caps" style="font-size:0.64rem;">${escapeHtml(titles[p.cat] || p.cat)}</span>
-                <strong style="color:var(--cedar); font-size:0.82rem;">${escapeHtml(formatMoney(p.price))} ${escapeHtml(p.unit)}</strong>
+              <div class="map-s68">
+                <span class="map-s69 spaced-caps">${escapeHtml(titles[p.cat] || p.cat)}</span>
+                <strong class="map-s70">${escapeHtml(formatMoney(p.price))} ${escapeHtml(p.unit)}</strong>
               </div>
-              <h3 style="font-family:var(--serif); font-weight:400; font-size:1.18rem;">${escapeHtml(p.name)}</h3>
-              <p style="font-size:0.83rem; color:var(--muted);">${escapeHtml(p.bio)}</p>
-              <p style="font-size:0.78rem; background:var(--paper); padding:8px 10px; border-radius:4px; border:1px solid var(--line);">
-                <strong>Contracted at:</strong> ${escapeHtml(estates)} · <a href="${escapeHtml(mapDomainUrl)}" style="color:var(--cedar); font-weight:700; text-decoration:underline;">Map Domain Search ➔</a>
+              <h3 class="map-s10">${escapeHtml(p.name)}</h3>
+              <p class="map-s71">${escapeHtml(p.bio)}</p>
+              <p class="map-s72">
+                <strong>Contracted at:</strong> ${escapeHtml(estates)} · <a href="${escapeHtml(mapDomainUrl)}" class="map-s73">Map Domain Search ➔</a>
               </p>
-              <div style="margin-top:auto; padding-top:6px; display:flex; gap:8px;">
-                <button type="button" class="btn-cedar" style="flex:1;" data-action="open-provider-chat" data-id="${pid}">💬 Message Provider</button>
+              <div class="map-s74">
+                <button type="button" class="map-s50 btn-cedar" data-action="open-provider-chat" data-id="${pid}">💬 Message Provider</button>
                 <button type="button" class="btn-ghost" data-action="book-provider" data-id="${pid}">Request Booking</button>
               </div>
             </article>
@@ -2071,7 +1526,7 @@
       if (!w) return;
       const msgs = (w.providerMessages || []).filter(m => m.providerCode === activeChatTarget.code);
       if (!msgs.length) {
-        logEl.innerHTML = `<p style="color:var(--muted); text-align:center; margin:auto;">Start your private 3a2belkon conversation with <strong>${escapeHtml(activeChatTarget.name)}</strong> below. All quotes &amp; Raaboun terms stay inside 3a2belkon.</p>`;
+        logEl.innerHTML = `<p class="map-s75">Start your private 3a2belkon conversation with <strong>${escapeHtml(activeChatTarget.name)}</strong> below. All quotes &amp; Raaboun terms stay inside 3a2belkon.</p>`;
         return;
       }
       logEl.innerHTML = msgs.map(m => {
@@ -2081,7 +1536,7 @@
           : "background:var(--paper-warm); color:var(--ink); border:1px solid var(--line); align-self:flex-start;";
         return `<div style="${bubbleStyle} padding:8px 12px; border-radius:6px; max-width:86%;">
           <div>${escapeHtml(m.body)}</div>
-          <div style="font-size:0.68rem; opacity:0.76; margin-top:3px;">${isCouple ? "You" : escapeHtml(m.providerName)} · ${escapeHtml(m.sentAt)}</div>
+          <div class="map-s76">${isCouple ? "You" : escapeHtml(m.providerName)} · ${escapeHtml(m.sentAt)}</div>
         </div>`;
       }).join("");
       logEl.scrollTop = logEl.scrollHeight;
