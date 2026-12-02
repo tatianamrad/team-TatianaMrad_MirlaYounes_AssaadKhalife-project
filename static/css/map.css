@@ -428,6 +428,26 @@ body.map-viewport-body {
 .map-legend-dot--online { background: #86AE84; }   /* same sage green as places found online */
 .map-legend-dot--custom { background: #D9A84E; }   /* same champagne gold as the couple's own venues */
 
+/* Small buttons in the venue panel (+ Filter, Message, month arrows).
+   "preset-tag" had no style of its own, so these got style.css's rose button;
+   the Message text was rose too, so it was invisible. White with rose text instead. */
+.venue-right-tab .preset-tag {
+  background: #FFFFFF;
+  color: var(--lx-rose);
+  border: 1px solid var(--lx-rose);
+  border-radius: 999px;
+  white-space: nowrap;               /* "+ Filter" stays on one line */
+  line-height: 1.2;
+  box-shadow: none;
+  transform: none;
+}
+.venue-right-tab .preset-tag:hover {
+  background: var(--lx-rose);
+  color: #FFFFFF;
+  box-shadow: none;
+  transform: none;
+}
+
 /* Note in the side panel for places found online */
 .map-online-note {
   margin: 10px 0 0;

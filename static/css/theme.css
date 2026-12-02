@@ -672,28 +672,50 @@ span.lx-img-traiteur, span.lx-img-photographer, span.lx-img-zaffe {
 }
 .modal-body { padding: 22px; }
 
-/* Venue availability calendar */
-.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 8px; text-align: center; }
-.cal-dow { padding-bottom: 3px; font-size: 0.7rem; font-weight: 700; color: var(--muted); }
-.cal-cell {
-  padding: 7px 3px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: #FFFFFF;
-  font-size: 0.79rem;
+/* Venue availability calendar (map page side panel).
+   The days are <button>s, and style.css paints every button rose with WHITE text,
+   so each rule below sets its own colours, and removes the shadow and hover jump. */
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 10px; text-align: center; }
+.cal-dow {
+  padding-bottom: 2px;
+  font-size: 0.68rem;
   font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--lx-stone);
+}
+.cal-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--lx-line);
+  border-radius: 8px;
+  background: #FFFFFF;
+  color: var(--lx-ink);              /* dark numbers, always visible */
+  font: 500 0.82rem var(--lx-sans);
+  box-shadow: none;
+  transform: none;
   cursor: pointer;
 }
 .cal-cell.blank { background: transparent; border-color: transparent; cursor: default; }
-.cal-cell.open:hover { border-color: var(--cedar); background: var(--cedar-tint); }
+.cal-cell.open:hover {
+  background: var(--lx-blush);
+  border-color: var(--lx-rose);
+  color: var(--lx-rose);
+  box-shadow: none;
+  transform: none;
+}
 .cal-cell.booked {
   background: var(--booked-bg);
+  border-color: transparent;
   color: var(--booked-ink);
-  border-color: #F2C6C2;
   text-decoration: line-through;
   cursor: not-allowed;
 }
-.cal-cell.picked { background: var(--cedar); color: #FFFFFF; border-color: var(--cedar); }
+.cal-cell.picked,
+.cal-cell.picked:hover { background: var(--lx-rose); border-color: var(--lx-rose); color: #FFFFFF; }
 
 /* Tables (dashboard) and small labels */
 .clean-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
