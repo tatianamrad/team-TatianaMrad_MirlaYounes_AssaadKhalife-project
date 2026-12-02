@@ -725,7 +725,7 @@
         placedPins.push({ x: rawX, y: rawY, shiftX: labelShiftX });
 
         const isSel = mapView.selectedVenueId === v.id;
-        const fillCol = isSel ? "#9A5C62" : (v.isPrivateCustom ? "#8F6C33" : (v.isLivePlace ? "#4F6343" : "#3E302E"));
+        const fillCol = isSel ? "#8A4A52" : (v.isPrivateCustom ? "#D9A84E" : (v.isLivePlace ? "#86AE84" : "#D17F8C"));   // selected · your own · found online · on 3a2belkon
         const nameAbovePin = v.isPrivateCustom
           ? `Private: ${escapeHtml(v.name)}`
           : escapeHtml(v.name);

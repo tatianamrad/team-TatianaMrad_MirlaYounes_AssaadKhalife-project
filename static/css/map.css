@@ -424,9 +424,9 @@ body.map-viewport-body {
   border: 1.5px solid #FFFFFF;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18);
 }
-.map-legend-dot--ours   { background: #3E302E; }   /* same dark cocoa as our venues' pins */
-.map-legend-dot--online { background: #4F6343; }   /* same olive green as places found online */
-.map-legend-dot--custom { background: #8F6C33; }   /* same brown as the couple's own venues */
+.map-legend-dot--ours   { background: #D17F8C; }   /* same dusty rose as our venues' pins */
+.map-legend-dot--online { background: #86AE84; }   /* same sage green as places found online */
+.map-legend-dot--custom { background: #D9A84E; }   /* same champagne gold as the couple's own venues */
 
 /* Note in the side panel for places found online */
 .map-online-note {
