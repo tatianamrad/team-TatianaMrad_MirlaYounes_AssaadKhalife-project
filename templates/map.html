@@ -681,7 +681,7 @@
 
     function renderSlippyTiles() {
       const layer = document.getElementById("slippyTilesLayer");
-      const stage = document.getElementById("mainContent");
+            const stage = document.querySelector(".fullmap-stage");   // the map itself (base.html also has an id="mainContent")
       const w = stage.clientWidth || window.innerWidth || 1280;
       const h = stage.clientHeight || 700;
       const z = Math.max(8, Math.min(17, Math.round(mapView.zoom)));
@@ -741,7 +741,7 @@
 
     function initSlippyMapInteractions() {
       const surf = document.getElementById("slippyInteractSurface");
-      const stage = document.getElementById("mainContent");
+            const stage = document.querySelector(".fullmap-stage");   // the map itself (base.html also has an id="mainContent")
       let dragState = null;
       let wheelCooldown = 0;
 
@@ -968,13 +968,29 @@
       if (mapView.listOpen) {
         setPullUpListOpen(false);
       }
-            if (shouldZoom && hasCoords(target)) {
-        mapView.centerLat = Number(target.lat);
-        mapView.centerLon = Number(target.lon);
+               if (shouldZoom && hasCoords(target)) {
         mapView.zoom = 13;
       }
+      centerPinBesidePanel(target);   // so the info panel never hides the pin
       renderMapViewport();
       renderVenueRightTab();
+    }
+
+    // Moves the map so the venue's pin sits in the middle of the part of the map
+    // that the info panel (on the right) does NOT cover.
+    function centerPinBesidePanel(venue) {
+      if (!hasCoords(venue)) return;
+      const stage = document.querySelector(".fullmap-stage");
+      const panel = document.getElementById("venueRightTab");
+      // on phones the panel covers almost everything, so just centre the pin
+      const panelWidth = stage.clientWidth >= 700 ? panel.offsetWidth : 0;
+      const z = Math.max(8, Math.min(17, Math.round(mapView.zoom)));
+      const pin = projectWebMercator(Number(venue.lat), Number(venue.lon), z);
+      // the centre of the map goes half a panel to the RIGHT of the pin, so the pin ends up on the left
+      const center = unprojectWebMercator(pin.x + panelWidth / 2, pin.y, z);
+      const clamped = clampLebanonBounds(center.lat, center.lon);
+      mapView.centerLat = clamped.lat;
+      mapView.centerLon = clamped.lon;
     }
 
     function closeVenueRightTab() {
@@ -1077,7 +1093,7 @@
 
       const priceText = v.isPrivateCustom
         ? "Custom Venue (Added by You)"
-        : (v.isLivePlace ? "Available via 3a2belkon" : `From ${formatMoney(v.usd)}`);
+        : (v.isLivePlace ? "Found Online" : `From ${formatMoney(v.usd)}`);
 
       let vendorsHtml = "";
       if (!v.isPrivateCustom && !v.isLivePlace) {
@@ -1224,7 +1240,7 @@
           const zfs = (v.providers || []).map(getProvider).filter(p => p && p.cat === "zaffe").map(p => p.name).join(", ");
           const saved = w && !v.isLivePlace ? (w.savedVenues || []).includes(v.id) : false;
           const saveLabel = saved ? "★ Saved" : "☆ Save";
-          const priceBadge = v.isLivePlace ? "Available via 3a2belkon" : `From ${formatMoney(v.usd)}`;
+          const priceBadge = v.isLivePlace ? "Found Online" : `From ${formatMoney(v.usd)}`;
           const rosterMeta = v.isLivePlace
             ? `<div class="map-s61">${escapeHtml(v.addressQuery)}</div>`
             : `<div class="map-s61">
