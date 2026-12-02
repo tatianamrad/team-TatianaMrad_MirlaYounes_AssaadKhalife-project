@@ -248,6 +248,7 @@
     }
   });
 
+  window.pageHandlesCurrency = true;   // utils.js: the dashboard switches currency itself (no reload)
   document.querySelectorAll(".curr-btn").forEach(b => b.addEventListener("click", async () => {
     const { data } = await apiPost("/preferences/currency", { currency: b.dataset.curr });
     if (!data.ok) return;

@@ -226,6 +226,28 @@ function renderHeaderAccountSlot(opts) {
   });
 }
 
+// ---------- USD / LBP switch in the header ----------
+// Highlights the currency in use, and on click saves the choice on the server
+// (/preferences/currency) and reloads the page so every price uses it.
+// Pages with their own switch code (the dashboard, profile) keep handling it themselves.
+function markActiveCurrency() {
+  document.querySelectorAll(".curr-btn[data-curr]").forEach(function (b) {
+    var on = b.dataset.curr === app.currency;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-pressed", String(on));
+  });
+}
+markActiveCurrency();
+
+document.addEventListener("click", async function (e) {
+  var btn = e.target.closest(".curr-btn[data-curr]");
+  if (!btn || btn.hasAttribute("onclick") || window.pageHandlesCurrency) return;
+  if (btn.dataset.curr === app.currency) return;           // already selected
+  var result = await apiPost("/preferences/currency", { currency: btn.dataset.curr });
+  if (result.data.ok) window.location.reload();
+  else toast(result.data.error || "Could not change the currency.");
+});
+
 // ---------- show / hide password ----------
 // Puts a small eye button inside every password box on the page.
 // Click it once: you see what you typed. Click again: dots come back.

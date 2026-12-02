@@ -42,7 +42,13 @@
 
       <div class="lx-header-right">
         {% block header_right %}
-        
+        {# USD / LBP switch: on every page except the home page #}
+        {% if request.endpoint != 'public.home' %}
+        <div class="currency-switch" role="group" aria-label="Display currency">
+          <button type="button" class="curr-btn" data-curr="USD">$ USD</button>
+          <button type="button" class="curr-btn" data-curr="LBP">LBP ل.ل.</button>
+        </div>
+        {% endif %}
         <div class="header-auth-slot" id="headerAccountSlot">
           {% if signed_in %}
                      {% set name_parts = current_user.wedding.couple_names.replace('&', ' ').replace('+', ' ').split() %}
