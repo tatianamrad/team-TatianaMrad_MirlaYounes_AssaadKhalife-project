@@ -27,11 +27,25 @@ from models import (
 )
 
 DAILY_AI_LIMIT = 15
+GLOBAL_DAILY_AI_LIMIT = int(os.environ.get("GLOBAL_DAILY_AI_LIMIT", "200"))
 MAX_GUESTS_PER_WEDDING = 500
 
 
 def get_max_guests_per_wedding():
     return int(current_app.config.get("MAX_GUESTS_PER_WEDDING", MAX_GUESTS_PER_WEDDING))
+
+
+def get_global_daily_ai_limit():
+    return int(current_app.config.get("GLOBAL_DAILY_AI_LIMIT", GLOBAL_DAILY_AI_LIMIT))
+
+
+def get_global_ai_used_today(today):
+    total = (
+        db.session.query(func.coalesce(func.sum(User.chat_count_today), 0))
+        .filter(User.chat_quota_date == today)
+        .scalar()
+    )
+    return int(total or 0)
 
 oauth = OAuth()
 limiter = Limiter(

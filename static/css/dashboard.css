@@ -138,6 +138,7 @@ dialog.edit-dialog::backdrop {
 .bubble.warn { max-width: none; background: #FDF6E7; color: #7C5826; border-color: #EBD5B3; }
 .bubble.error { max-width: none; background: var(--booked-bg); color: var(--booked-ink); border-color: #F2C6C2; }
 .concierge-presets, .concierge-drawer form { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--line); background: var(--paper); }
+.concierge-privacy { margin: 0; padding: 7px 12px; border-top: 1px solid var(--line); background: var(--paper-warm); color: var(--ink-soft); font-size: 0.74rem; line-height: 1.4; }
 .concierge-form-row { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
 .concierge-drawer form input { flex: 1; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 4px; font-size: 0.83rem; }
 

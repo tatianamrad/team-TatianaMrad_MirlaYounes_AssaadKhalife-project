@@ -251,8 +251,12 @@ def test_idor_cross_couple_mutations_return_403_and_admin_endpoints_guarded(app_
         bk_id = ServiceBooking.query.filter_by(wedding_id=u_a.wedding.id).first().id
 
     # Couple B attempting to modify/delete Couple A's records MUST get 403 Forbidden
+    assert client_b.post(f"/shortlist/{sv_id}/update", json={"notes": "hijack"}, headers={"X-CSRFToken": csrf_b}).status_code == 403
+    assert client_b.post(f"/shortlist/{sv_id}/edit", json={"notes": "hijack"}, headers={"X-CSRFToken": csrf_b}).status_code == 403
     assert client_b.post(f"/shortlist/{sv_id}/delete", headers={"X-CSRFToken": csrf_b}).status_code == 403
+    assert client_b.post(f"/guests/{g_id}/edit", json={"name": "Hijack"}, headers={"X-CSRFToken": csrf_b}).status_code == 403
     assert client_b.post(f"/guests/{g_id}/delete", headers={"X-CSRFToken": csrf_b}).status_code == 403
+    assert client_b.post(f"/budget/{b_id}/edit", json={"title": "Hijack"}, headers={"X-CSRFToken": csrf_b}).status_code == 403
     assert client_b.post(f"/budget/{b_id}/cycle", headers={"X-CSRFToken": csrf_b}).status_code == 403
     assert client_b.post(f"/budget/{b_id}/delete", headers={"X-CSRFToken": csrf_b}).status_code == 403
     assert client_b.post(f"/bookings/{bk_id}/delete", headers={"X-CSRFToken": csrf_b}).status_code == 403
@@ -324,6 +328,141 @@ def test_ai_concierge_connected_and_blocks_phone_pii(client):
     assert data["ok"] is True
     assert "isn't connected yet" not in data["reply"]
     assert "Raaboun" in data["reply"]
+
+
+def test_shortlist_notes_guest_edit_and_budget_edit(client):
+    csrf = _signup_and_get_csrf(client, "editor@example.com")
+
+    # 1. Shortlist notes + status + rating update (and /edit alias)
+    s_add = client.post("/shortlist/toggle", json={"venue_code": "v1"}, headers={"X-CSRFToken": csrf})
+    assert s_add.status_code == 200
+    sv_id = s_add.get_json()["couple"]["savedVenueDetails"][0]["id"]
+
+    s_upd = client.post(
+        f"/shortlist/{sv_id}/update",
+        json={"status": "top_choice", "rating": 5, "notes": "Sunset terrace + backup generator included"},
+        headers={"X-CSRFToken": csrf},
+    )
+    assert s_upd.status_code == 200
+    sv_detail = s_upd.get_json()["couple"]["savedVenueDetails"][0]
+    assert sv_detail["status"] == "top_choice"
+    assert sv_detail["rating"] == 5
+    assert sv_detail["notes"] == "Sunset terrace + backup generator included"
+
+    s_alias = client.post(
+        f"/shortlist/{sv_id}/edit",
+        json={"notes": "Confirmed exclusive traiteur list"},
+        headers={"X-CSRFToken": csrf},
+    )
+    assert s_alias.status_code == 200
+    assert s_alias.get_json()["couple"]["savedVenueDetails"][0]["notes"] == "Confirmed exclusive traiteur list"
+
+    # 2. Guest edit by ID fixes mistyped phone in place without creating a duplicate row
+    client.post("/guests/add", json={"name": "Rami Haddad", "phone": "03 111 222", "status": "pending", "plus_ones": 1}, headers={"X-CSRFToken": csrf})
+    g2_resp = client.post("/guests/add", json={"name": "Nadine Khoury", "phone": "70 333 444", "status": "attending", "plus_ones": 2}, headers={"X-CSRFToken": csrf})
+    guests = g2_resp.get_json()["couple"]["guests"]
+    assert len(guests) == 2
+    rami = next(g for g in guests if g["name"] == "Rami Haddad")
+
+    g_edit = client.post(
+        f"/guests/{rami['id']}/edit",
+        json={"name": "Rami & Maya Haddad", "phone": "03 555 666", "status": "attending", "plus_ones": 1, "dietary_notes": "Vegetarian"},
+        headers={"X-CSRFToken": csrf},
+    )
+    assert g_edit.status_code == 200
+    updated_guests = g_edit.get_json()["couple"]["guests"]
+    assert len(updated_guests) == 2
+    rami_after = next(g for g in updated_guests if g["id"] == rami["id"])
+    assert rami_after["name"] == "Rami & Maya Haddad"
+    assert rami_after["phone"] == "+9613555666"
+    assert rami_after["diet"] == "Vegetarian"
+
+    # Changing Rami's phone to Nadine's existing phone on the same wedding is rejected with 409
+    clash_resp = client.post(
+        f"/guests/{rami['id']}/edit",
+        json={"name": "Rami & Maya Haddad", "phone": "70 333 444", "status": "attending"},
+        headers={"X-CSRFToken": csrf},
+    )
+    assert clash_resp.status_code == 409
+
+    # 3. Budget item edit updates title, category, USD amounts, and stage
+    b_add = client.post(
+        "/budget/add",
+        json={"category": "Venue", "title": "Initial Hall Quote", "estimated": 9000, "actual": 3000, "currency": "USD", "stage": "Raaboun Paid"},
+        headers={"X-CSRFToken": csrf},
+    )
+    b_id = b_add.get_json()["couple"]["budget"][-1]["id"]
+    b_edit = client.post(
+        f"/budget/{b_id}/edit",
+        json={"category": "Traiteur / Catering", "title": "Final Seated Dinner", "estimated": 11500, "actual": 11200, "currency": "USD", "stage": "Settled"},
+        headers={"X-CSRFToken": csrf},
+    )
+    assert b_edit.status_code == 200
+    b_row = next(item for item in b_edit.get_json()["couple"]["budget"] if item["id"] == b_id)
+    assert b_row["cat"] == "Traiteur / Catering"
+    assert b_row["item"] == "Final Seated Dinner"
+    assert b_row["est"] == 11500.0
+    assert b_row["act"] == 11200.0
+    assert b_row["stage"] == "Settled"
+
+
+def test_per_wedding_guest_cap_blocks_new_rsvp_but_allows_preadded_guest(app_instance):
+    app_instance.config["MAX_GUESTS_PER_WEDDING"] = 2
+    couple_client = app_instance.test_client()
+    csrf = _signup_and_get_csrf(couple_client, "capcouple@example.com")
+
+    assert couple_client.post("/guests/add", json={"name": "Invited One", "phone": "03 100 001", "status": "pending"}, headers={"X-CSRFToken": csrf}).status_code == 200
+    g2 = couple_client.post("/guests/add", json={"name": "Invited Two", "phone": "03 100 002", "status": "pending"}, headers={"X-CSRFToken": csrf})
+    assert g2.status_code == 200
+    token = g2.get_json()["couple"]["rsvpToken"]
+
+    # Couple cannot add a 3rd distinct guest row once at cap
+    assert couple_client.post("/guests/add", json={"name": "Overflow Three", "phone": "03 100 003", "status": "pending"}, headers={"X-CSRFToken": csrf}).status_code == 400
+
+    # Public RSVP from an uninvited 3rd phone is blocked with 403
+    guest_client = app_instance.test_client()
+    rsvp_csrf = _extract_csrf(guest_client, f"/rsvp/{token}")
+    blocked = guest_client.post(
+        f"/rsvp/{token}",
+        json={"name": "Uninvited Stranger", "phone": "03 100 003", "status": "attending", "plus_ones": 1},
+        headers={"X-CSRFToken": rsvp_csrf, "Accept": "application/json"},
+    )
+    assert blocked.status_code == 403
+    assert blocked.get_json()["guestCapReached"] is True
+
+    # Pre-added household ("03 100 001") CAN still RSVP even when wedding is at capacity
+    allowed = guest_client.post(
+        f"/rsvp/{token}",
+        json={"name": "Invited One", "phone": "03 100 001", "status": "attending", "plus_ones": 2, "dietary_notes": "Halal"},
+        headers={"X-CSRFToken": rsvp_csrf, "Accept": "application/json"},
+    )
+    assert allowed.status_code == 200
+    assert allowed.get_json()["ok"] is True
+
+
+def test_global_ai_daily_limit_and_visible_privacy_notice(app_instance):
+    # seed_database() seeds demo_user with chat_count_today=2 for today, so cap=4 allows 2 more prompts globally
+    app_instance.config["GLOBAL_DAILY_AI_LIMIT"] = 4
+    c1 = app_instance.test_client()
+    c2 = app_instance.test_client()
+    csrf1 = _signup_and_get_csrf(c1, "global_ai1@example.com")
+    csrf2 = _signup_and_get_csrf(c2, "global_ai2@example.com")
+
+    dash_html = c1.get("/dashboard").get_data(as_text=True)
+    assert "Do not enter guest names or phone numbers" in dash_html
+    assert 'id="shortlistEditDialog"' in dash_html
+    assert 'id="guestEditDialog"' in dash_html
+    assert 'id="budgetEditDialog"' in dash_html
+
+    assert c1.post("/chat", json={"prompt": "How do Raaboun deposits work?"}, headers={"X-CSRFToken": csrf1}).status_code == 200
+    assert c2.post("/chat", json={"prompt": "Should we pay in USD or LBP?"}, headers={"X-CSRFToken": csrf2}).status_code == 200
+
+    # 3rd prompt across the app hits GLOBAL_DAILY_AI_LIMIT (429) even though c2 only used 1/15 personal prompts
+    capped = c2.post("/chat", json={"prompt": "Write a WhatsApp RSVP note"}, headers={"X-CSRFToken": csrf2})
+    assert capped.status_code == 429
+    body = capped.get_json()
+    assert body["quotaExceeded"] is True
+    assert body["globalQuotaExceeded"] is True
 
 
 # ---------- 5. Static AGENTS.md HTML / CSS / JS Compliance ----------

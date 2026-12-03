@@ -330,12 +330,13 @@
       <button type="button" class="preset-tag" data-action="ai-preset" data-prompt="Should we pay vendors in USD or LBP?">USD vs LBP?</button>
       <button type="button" class="preset-tag" data-action="ai-preset" data-prompt="Write a WhatsApp RSVP message">WhatsApp RSVP</button>
     </div>
+    <p class="concierge-privacy" id="aiPrivacyNotice">Privacy notice: Do not enter guest names or phone numbers in AI prompts.</p>
     <form method="post" action="{{ url_for('chat.ai_chat') }}" data-form="ai">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <fieldset class="form-fieldset-clean concierge-form-row">
         <legend class="sr-only">Ask the AI wedding concierge</legend>
         <label for="aiInput" class="sr-only">Question</label>
-        <input type="text" id="aiInput" name="prompt" maxlength="300" placeholder="Ask a wedding planning question..." required>
+        <input type="text" id="aiInput" name="prompt" maxlength="300" aria-describedby="aiPrivacyNotice" placeholder="Ask a wedding planning question..." required>
         <button type="submit" class="btn-cedar">Ask</button>
       </fieldset>
     </form>

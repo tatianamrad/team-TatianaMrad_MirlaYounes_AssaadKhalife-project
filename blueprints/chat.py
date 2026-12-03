@@ -12,6 +12,8 @@ from helpers import (
     commit_or_rollback,
     get_currency_prefs,
     get_current_user,
+    get_global_ai_used_today,
+    get_global_daily_ai_limit,
     limiter,
     login_required,
     serialize_public_catalog,
@@ -47,6 +49,22 @@ def ai_chat():
             "chatCountToday": user.chat_count_today,
             "dailyAiLimit": DAILY_AI_LIMIT,
             "error": f"Daily AI quota reached ({DAILY_AI_LIMIT}/{DAILY_AI_LIMIT}). Quota resets at 00:00 Beirut time.",
+        }), 429
+
+    global_limit = get_global_daily_ai_limit()
+    if get_global_ai_used_today(today) >= global_limit:
+        commit_or_rollback()
+        return jsonify({
+            "ok": False,
+            "quotaExceeded": True,
+            "globalQuotaExceeded": True,
+            "chatCountToday": user.chat_count_today,
+            "dailyAiLimit": DAILY_AI_LIMIT,
+            "globalAiLimit": global_limit,
+            "error": (
+                "3a2belkon's shared daily AI concierge limit has been reached. "
+                "All core planning tools remain active, and AI resets at 00:00 Beirut time."
+            ),
         }), 429
 
     if gemini_client.contains_phone_pii(prompt):
