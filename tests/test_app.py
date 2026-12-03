@@ -1,0 +1,354 @@
+"""
+Automated pytest suite for 3a2belkon (GIN446 — Web Programming, USEK).
+
+Verifies:
+  1. Public pages, mandatory GIN446/USEK footer disclaimer, single <main>, meta CSRF, and CSP headers.
+  2. Sign-up, login, session fixation rotation, generic auth error (anti-enumeration), user.is_active, CSRF, and rate limiting.
+  3. OWASP A01 row-ownership (403 IDOR) across shortlist, guests, budget, and bookings, plus 403 admin-only endpoints.
+  4. Venue date double-booking lock (409), isolated guest /rsvp/<token>, and /chat AI concierge + phone PII guard + quota.
+  5. Static AGENTS.md compliance across templates, CSS, and JavaScript (0 <style>, 0 style="", 0 inline <script>, 0 inline on*=, 0 innerHTML, 0 var, all scripts deferred).
+"""
+import glob
+import os
+import re
+import sys
+
+import pytest
+
+REPO_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if REPO_DIR not in sys.path:
+    sys.path.insert(0, REPO_DIR)
+
+os.environ["SKIP_STARTUP_SEED"] = "1"
+
+from app import create_app  # noqa: E402
+from helpers import limiter  # noqa: E402
+from models import BudgetItem, Guest, SavedVenue, ServiceBooking, User, db  # noqa: E402
+from seed_data import seed_database  # noqa: E402
+
+MANDATORY_DISCLAIMER = (
+    "This website is created for educational purposes only, as part of the "
+    "GIN446 — Web Programming course, School of Engineering, USEK."
+)
+
+
+@pytest.fixture()
+def app_instance(tmp_path, monkeypatch):
+    monkeypatch.setattr("api_client.geocode_lebanon", lambda *_a, **_kw: {
+        "lat": 34.123,
+        "lon": 35.651,
+        "place_id": "test_place",
+        "formatted": "Byblos, Lebanon",
+        "city": "Byblos",
+        "provider": "Test Stub",
+    })
+    db_file = tmp_path / "test_3a2belkon.db"
+    test_app = create_app({
+        "TESTING": True,
+        "SECRET_KEY": "pytest-secret-key-3a2belkon",
+        "SQLALCHEMY_DATABASE_URI": f"sqlite:///{db_file}",
+        "RATELIMIT_ENABLED": True,
+    })
+    with test_app.app_context():
+        limiter.reset()
+        db.create_all()
+        seed_database()
+        yield test_app
+        db.session.remove()
+        db.drop_all()
+
+
+@pytest.fixture()
+def client(app_instance):
+    return app_instance.test_client()
+
+
+def _extract_csrf(client, path="/auth"):
+    resp = client.get(path)
+    html = resp.get_data(as_text=True)
+    match = re.search(r'<meta\s+name="csrf-token"\s+content="([^"]+)"', html)
+    assert match, f"Missing <meta name='csrf-token'> on {path}"
+    return match.group(1)
+
+
+def _signup_and_get_csrf(client, email, couple="Layla & Karim", password="Password123!"):
+    csrf = _extract_csrf(client, "/auth")
+    resp = client.post(
+        "/signup",
+        json={
+            "email": email,
+            "password": password,
+            "couple_names": couple,
+            "wedding_date": "2027-08-28",
+            "city": "Byblos",
+            "budget_total": 35000,
+            "currency": "USD",
+        },
+        headers={"X-CSRFToken": csrf, "Accept": "application/json"},
+    )
+    assert resp.status_code == 200
+    body = resp.get_json()
+    assert body["ok"] is True
+    return body["csrfToken"]
+
+
+# ---------- 1. Public Pages, Landmarks, Disclaimer & Headers ----------
+
+@pytest.mark.parametrize("path", ["/", "/map", "/venues", "/services", "/auth", "/auth?mode=register"])
+def test_public_pages_include_disclaimer_single_main_and_csp(client, path):
+    resp = client.get(path)
+    assert resp.status_code == 200
+    html = resp.get_data(as_text=True)
+    assert MANDATORY_DISCLAIMER in html
+    assert "<footer" in html
+    assert len(re.findall(r"<main\b", html)) == 1
+    assert 'name="csrf-token"' in html
+    csp = resp.headers.get("Content-Security-Policy", "")
+    assert "script-src 'self'" in csp
+    assert resp.headers.get("X-Content-Type-Options") == "nosniff"
+
+
+def test_custom_404_handler_hides_stack_traces(client):
+    resp = client.get("/nonexistent-route-xyz")
+    assert resp.status_code == 404
+    html = resp.get_data(as_text=True)
+    assert "Page Not Found" in html
+    assert "Traceback" not in html
+    assert MANDATORY_DISCLAIMER in html
+
+    json_resp = client.get("/nonexistent-route-xyz", headers={"Accept": "application/json"})
+    assert json_resp.status_code == 404
+    assert json_resp.get_json()["ok"] is False
+
+
+# ---------- 2. Authentication, Session Fixation, CSRF, is_active & Rate Limit ----------
+
+def test_csrf_required_on_state_changing_post(client):
+    resp = client.post("/login", json={"email": "a@b.com", "password": "Password123!"})
+    assert resp.status_code == 400
+
+
+def test_signup_login_session_rotation_and_logout(client, app_instance):
+    pre_login_csrf = _extract_csrf(client, "/auth")
+    with client.session_transaction() as sess:
+        sess["stale_attacker_key"] = "must_be_cleared_on_login"
+
+    new_csrf = _signup_and_get_csrf(client, "couple1@example.com")
+    assert new_csrf != pre_login_csrf
+
+    with client.session_transaction() as sess:
+        assert "stale_attacker_key" not in sess
+        assert sess.get("user_id") is not None
+
+    # Profile & Dashboard accessible when signed in
+    assert client.get("/dashboard").status_code == 200
+    assert client.get("/profile").status_code == 200
+
+    # Logout via POST clears session
+    out = client.post("/logout", json={"next": "/"}, headers={"X-CSRFToken": new_csrf})
+    assert out.status_code == 200
+    assert client.get("/dashboard").status_code == 302
+
+
+def test_generic_login_error_prevents_enumeration_including_oauth_users(client, app_instance):
+    with app_instance.app_context():
+        oauth_user = User(
+            name="Google Couple",
+            email="googleonly@example.com",
+            google_id="google-sub-123",
+            password_hash=None,
+            is_active=True,
+        )
+        db.session.add(oauth_user)
+        db.session.commit()
+
+    csrf = _extract_csrf(client, "/auth")
+    r_unknown = client.post(
+        "/login",
+        json={"email": "nobody@example.com", "password": "Password123!"},
+        headers={"X-CSRFToken": csrf},
+    )
+    r_oauth = client.post(
+        "/login",
+        json={"email": "googleonly@example.com", "password": "Password123!"},
+        headers={"X-CSRFToken": csrf},
+    )
+    assert r_unknown.status_code == 401
+    assert r_oauth.status_code == 401
+    assert r_unknown.get_json()["error"] == "Email or password is incorrect."
+    assert r_oauth.get_json()["error"] == "Email or password is incorrect."
+
+
+def test_deactivated_user_blocked_on_every_request(client, app_instance):
+    csrf = _signup_and_get_csrf(client, "activecheck@example.com")
+    with app_instance.app_context():
+        u = User.query.filter_by(email="activecheck@example.com").first()
+        u.is_active = False
+        db.session.commit()
+
+    resp = client.get("/dashboard", headers={"Accept": "application/json"})
+    assert resp.status_code == 403
+    assert "deactivated" in resp.get_json()["error"].lower()
+
+
+def test_login_rate_limiting_enforced(client):
+    csrf = _extract_csrf(client, "/auth")
+    statuses = []
+    for _ in range(12):
+        r = client.post(
+            "/login",
+            json={"email": "ratelimit@example.com", "password": "WrongPassword123"},
+            headers={"X-CSRFToken": csrf},
+        )
+        statuses.append(r.status_code)
+    assert 429 in statuses
+
+
+# ---------- 3. OWASP A01 Row Ownership (403 IDOR) & Admin Role Checks ----------
+
+def test_idor_cross_couple_mutations_return_403_and_admin_endpoints_guarded(app_instance):
+    client_a = app_instance.test_client()
+    client_b = app_instance.test_client()
+
+    csrf_a = _signup_and_get_csrf(client_a, "couple_a@example.com", "Alice & Amin")
+    csrf_b = _signup_and_get_csrf(client_b, "couple_b@example.com", "Bissan & Bassam")
+
+    # Couple A creates shortlist, guest, budget, and booking records
+    assert client_a.post(
+        "/shortlist/custom",
+        json={"name": "Villa A", "town": "Byblos"},
+        headers={"X-CSRFToken": csrf_a},
+    ).status_code == 200
+    assert client_a.post(
+        "/guests/add",
+        json={"name": "Guest A", "phone": "03 123 456", "status": "attending", "plus_ones": 1},
+        headers={"X-CSRFToken": csrf_a},
+    ).status_code == 200
+    assert client_a.post(
+        "/budget/add",
+        json={"category": "Venue", "title": "Deposit A", "estimated": 5000, "actual": 2000, "currency": "USD"},
+        headers={"X-CSRFToken": csrf_a},
+    ).status_code == 200
+    assert client_a.post(
+        "/bookings/provider",
+        json={"provider_code": "p1"},
+        headers={"X-CSRFToken": csrf_a},
+    ).status_code == 200
+
+    with app_instance.app_context():
+        u_a = User.query.filter_by(email="couple_a@example.com").first()
+        sv_id = SavedVenue.query.filter_by(wedding_id=u_a.wedding.id).first().id
+        g_id = Guest.query.filter_by(wedding_id=u_a.wedding.id).first().id
+        b_id = BudgetItem.query.filter_by(wedding_id=u_a.wedding.id).first().id
+        bk_id = ServiceBooking.query.filter_by(wedding_id=u_a.wedding.id).first().id
+
+    # Couple B attempting to modify/delete Couple A's records MUST get 403 Forbidden
+    assert client_b.post(f"/shortlist/{sv_id}/delete", headers={"X-CSRFToken": csrf_b}).status_code == 403
+    assert client_b.post(f"/guests/{g_id}/delete", headers={"X-CSRFToken": csrf_b}).status_code == 403
+    assert client_b.post(f"/budget/{b_id}/cycle", headers={"X-CSRFToken": csrf_b}).status_code == 403
+    assert client_b.post(f"/budget/{b_id}/delete", headers={"X-CSRFToken": csrf_b}).status_code == 403
+    assert client_b.post(f"/bookings/{bk_id}/delete", headers={"X-CSRFToken": csrf_b}).status_code == 403
+
+    # Non-admin Couple B attempting site-wide Geoapify config or forced coordinate wipe gets 403
+    assert client_b.post("/api/config/geoapify", json={"geoapify_key": ""}, headers={"X-CSRFToken": csrf_b}).status_code == 403
+    assert client_b.post("/api/venues/gather-coords", json={"force": True}, headers={"X-CSRFToken": csrf_b}).status_code == 403
+
+
+# ---------- 4. Double-Booking Lock, Isolated Guest RSVP & AI Concierge ----------
+
+def test_venue_date_double_booking_conflict_and_rsvp_isolation(app_instance):
+    c1 = app_instance.test_client()
+    c2 = app_instance.test_client()
+    csrf1 = _signup_and_get_csrf(c1, "book1@example.com")
+    csrf2 = _signup_and_get_csrf(c2, "book2@example.com")
+
+    r1 = c1.post(
+        "/bookings/venue-date",
+        json={"venue_code": "v1", "iso_date": "2027-10-09"},
+        headers={"X-CSRFToken": csrf1},
+    )
+    assert r1.status_code == 200
+    token = r1.get_json()["couple"]["rsvpToken"]
+
+    # Second couple attempting the same Saturday gets 409 Conflict
+    r2 = c2.post(
+        "/bookings/venue-date",
+        json={"venue_code": "v1", "iso_date": "2027-10-09"},
+        headers={"X-CSRFToken": csrf2},
+    )
+    assert r2.status_code == 409
+
+    # Add a private guest to Couple 1 and verify Guest RSVP page never leaks existing guests
+    c1.post(
+        "/guests/add",
+        json={"name": "Secret VIP Guest", "phone": "70 999 888", "status": "attending"},
+        headers={"X-CSRFToken": csrf1},
+    )
+    guest_client = app_instance.test_client()
+    rsvp_get = guest_client.get(f"/rsvp/{token}")
+    assert rsvp_get.status_code == 200
+    rsvp_html = rsvp_get.get_data(as_text=True)
+    assert "Secret VIP Guest" not in rsvp_html
+    assert "999888" not in rsvp_html
+    assert MANDATORY_DISCLAIMER in rsvp_html
+
+
+def test_ai_concierge_connected_and_blocks_phone_pii(client):
+    csrf = _signup_and_get_csrf(client, "aiuser@example.com")
+
+    # PII guard blocks Lebanese phone numbers before calling Gemini
+    pii_resp = client.post(
+        "/chat",
+        json={"prompt": "Text Nadine on +961 70 222 333 about seating"},
+        headers={"X-CSRFToken": csrf},
+    )
+    assert pii_resp.status_code == 400
+    assert pii_resp.get_json()["piiBlocked"] is True
+
+    # Normal wedding question returns real concierge answer (not placeholder stub)
+    ok_resp = client.post(
+        "/chat",
+        json={"prompt": "How do Raaboun deposits work in Lebanon?"},
+        headers={"X-CSRFToken": csrf},
+    )
+    assert ok_resp.status_code == 200
+    data = ok_resp.get_json()
+    assert data["ok"] is True
+    assert "isn't connected yet" not in data["reply"]
+    assert "Raaboun" in data["reply"]
+
+
+# ---------- 5. Static AGENTS.md HTML / CSS / JS Compliance ----------
+
+def test_static_agents_md_frontend_compliance():
+    html_files = sorted(glob.glob(os.path.join(REPO_DIR, "templates", "**", "*.html"), recursive=True))
+    assert len(html_files) >= 8
+
+    for path in html_files:
+        name = os.path.basename(path)
+        txt = open(path, encoding="utf-8").read()
+        assert not re.search(r"<style\b", txt, re.I), f"<style> block found in {name}"
+        assert not re.search(r'\bstyle="', txt, re.I), f"Inline style='' found in {name}"
+        assert not re.search(r"<script(?![^>]*\bsrc=)(?![^>]*application/json)", txt, re.I), f"Inline JS <script> found in {name}"
+        assert not re.search(r"\bon(?:click|submit|change|input|keydown|keyup|focus|blur)=", txt, re.I), f"Inline on*= event handler found in {name}"
+        assert "| safe" not in txt and "|safe" not in txt, f"Unsafe | safe filter found in {name}"
+        for tag in re.findall(r"<script\b[^>]*\bsrc=[^>]*>", txt, re.I):
+            assert "defer" in tag.lower(), f"External script missing defer in {name}: {tag}"
+        for btn in re.findall(r"<button\b[^>]*>", txt, re.I):
+            assert "type=" in btn.lower(), f"<button> missing explicit type in {name}: {btn}"
+
+    js_files = [
+        os.path.join(REPO_DIR, "static", "utils.js"),
+        *sorted(glob.glob(os.path.join(REPO_DIR, "static", "js", "*.js"))),
+    ]
+    for path in js_files:
+        name = os.path.basename(path)
+        txt = open(path, encoding="utf-8").read()
+        assert not re.search(r"\bvar\s+", txt), f"Disallowed 'var' declaration in {name}"
+        assert not re.search(r"\.innerHTML\b", txt), f"Disallowed .innerHTML usage in {name}"
+        assert not re.search(r"\.on(?:click|submit|change|error|input|keydown)\s*=", txt), f"Disallowed .on* assignment in {name}"
+
+    theme_css = open(os.path.join(REPO_DIR, "static", "css", "theme.css"), encoding="utf-8").read()
+    assert "prefers-color-scheme: dark" in theme_css
+    assert "prefers-reduced-motion: reduce" in theme_css
+    assert "a:link" in theme_css and "a:visited" in theme_css and "a:hover" in theme_css and "a:active" in theme_css

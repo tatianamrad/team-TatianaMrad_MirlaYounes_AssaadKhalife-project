@@ -1,61 +1,48 @@
-# Team Project Starter (Flask)
+# 3a2belkon (عقبالكن) — Lebanese Wedding Discovery & Planning Atelier
 
-A starter for the GIN446 team project: a full-stack Flask web app whose content
-comes from a free external API. It runs out of the box on sample data so you can
-deploy it first, then make it your own.
+Full-stack web application built for **GIN446 — Web Programming** (School of Engineering, USEK).
 
-**You build the authentication yourself.** The starter gives you the structure,
-the API client, the templates, the data models and the database wiring - but the
-sign-up / log-in / log-out / session logic is left as **stubs for you to
-implement** (see the "Sessions & Login" slides).
+**3a2belkon** helps Lebanese couples discover wedding estates across Lebanon on an interactive map, filter venues by their approved contracted vendor list (*Liste Agréée*: Traiteurs, Photographers, Zaffe & Dabke troupes), check open Saturday dates, message venues and providers inside 3a2belkon, manage private guest RSVPs (`/rsvp/<token>`), track USD (`$`) and LBP (`ل.ل.`) *Raaboun* deposits, and consult a privacy-guarded Gemini AI Wedding Concierge.
 
-## What it does (starter state)
-- Browse sample items, search, open a detail page.
-- A `User` and a `Favorite` table are defined; `favorites` routes are a worked
-  example that uses the session (they work once you implement log-in).
-- Auth routes exist but are empty - that's your job.
+## Architecture & Tech Stack
 
-## Run it in VS Code
-1. Open this folder in VS Code.
-2. Create and activate a virtual environment:
-   - Windows: `python -m venv venv` then `venv\Scripts\activate`
-   - macOS/Linux: `python3 -m venv venv` then `source venv/bin/activate`
-3. `pip install -r requirements.txt`
-4. Create the database tables: `python reset_db.py`
-5. Run the app: `flask run --debug`
-6. Open `http://127.0.0.1:5000`.
+- **Backend:** Python 3, Flask 3 (`create_app()` + 5 modular Blueprints: `public`, `auth`, `planning`, `bookings`, `chat`), Gunicorn (`gunicorn app:app` on Render).
+- **Database:** SQLAlchemy ORM — PostgreSQL on Render (`DATABASE_URL`) with automatic local SQLite fallback (`app.db`).
+- **Authentication & Security (OWASP Top 10:2025):**
+  - Salted password hashing (`werkzeug.security`) + Google OAuth 2.0 / OpenID Connect (`Authlib`).
+  - Session fixation prevention (`session.clear()` on login), `HttpOnly` / `SameSite=Lax` / `Secure` cookies, bounded `PERMANENT_SESSION_LIFETIME`, per-request `user.is_active` enforcement, CSRF tokens on all state-changing forms & `fetch()` requests, `Flask-Limiter` rate limiting, `403` row-ownership (IDOR) & admin checks, and `Content-Security-Policy` (`script-src 'self'`) + `HSTS` headers.
+- **Frontend:** Semantic HTML5, external CSS (`static/css/` with CSS custom properties, LVHA cascade, reduced-motion, and `prefers-color-scheme: dark`), and deferred vanilla ES6 JavaScript (`static/js/` using `addEventListener` and safe `createElement`/`textContent` DOM builders with zero `innerHTML`).
+- **External APIs:** Geoapify Geocoding & Places API (with keyless live OpenStreetMap Nominatim fallback) and Google Gemini API (`gemini_client.py` with server-side Lebanese phone PII guard).
 
-## The database
-- `models.py` is the single source of truth for your tables (`User`, `Favorite`).
-- `python reset_db.py` drops and recreates the tables from `models.py` - run it
-  after you change a model during development.
-- The app also calls `db.create_all()` on startup, so on Render the tables are
-  created automatically on first deploy (no script to run there).
+## Local Setup
 
-## Your work (the TODOs)
-- **Authentication** - implement `signup`, `login`, `logout` and sessions in
-  `app.py` (hash passwords, store `session["user_id"]`, gate routes, clear on
-  logout). Validators are provided in `validators.py`.
-- **`api_client.py`** - replace the sample data with calls to *your* chosen API.
-  Keep the shapes: `search(q)` -> list of `{id, title, image}`;
-  `get_item(id)` -> one `{id, title, image, description}`.
-- **`models.py`** - rename/extend `Favorite` (or add your own table) to fit your app;
-  then run `python reset_db.py`.
-- **`templates/`** - change the wording and show the fields your API returns.
+1. Create and activate a virtual environment inside `git/`:
+   ```powershell
+   python -m venv venv
+   .\venv\Scripts\activate
+   ```
+2. Install pinned dependencies:
+   ```powershell
+   pip install -r requirements.txt
+   ```
+3. Copy `.env.example` to `.env` and fill in `SECRET_KEY` (and optional `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GEOAPIFY_KEY`, `GEMINI_API_KEY`).
+4. Initialize and seed the local SQLite database:
+   ```powershell
+   python reset_db.py
+   ```
+5. Start the development server:
+   ```powershell
+   flask run
+   ```
+   Open `http://127.0.0.1:5000`.
 
-## Structure
-```
-app.py            routes; auth stubs you implement (the controller)
-api_client.py     all calls to your external API (edit this)
-validators.py     server-side validation for sign-up / log-in (provided)
-models.py         database models: User, Favorite
-reset_db.py       (re)create the tables locally
-templates/        pages (the view)
-static/style.css
-requirements.txt  packages
-Procfile          start command for Render (gunicorn)
+## Running Automated Tests & Dependency Audit
+
+```powershell
+pytest tests -v
+pip-audit -r requirements.txt
 ```
 
-## Deploy
-Push to your **team GitHub repo**, then follow the **"Set Up Your Team's Database
-on Render"** activity to add a PostgreSQL database and go live.
+## Responsible AI Documentation
+
+See [docs/AI_USAGE.md](docs/AI_USAGE.md) for the team's AI assistance log (tools, contributions, verification steps, and rejected outputs).
