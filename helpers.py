@@ -303,6 +303,13 @@ def get_stored_geoapify_key():
 
 # ---------- Public & Couple Serializers --------------------------------------
 
+def _normalize_static_webp_path(path):
+    raw = str(path or "").strip()
+    if raw.startswith("/static/") and raw.lower().endswith((".jpg", ".jpeg", ".png")):
+        return raw.rsplit(".", 1)[0] + ".webp"
+    return raw
+
+
 def serialize_venue_row(v):
     prov_codes = [vp.provider.code for vp in v.provider_links if vp.provider and vp.provider.is_active]
     booked_isos = sorted({bd.iso_date for bd in v.booked_dates})
@@ -319,7 +326,7 @@ def serialize_venue_row(v):
         "lat": float(v.lat) if v.lat is not None else None,
         "lon": float(v.lon) if v.lon is not None else None,
         "apiPlaceId": v.api_place_id or "",
-        "sketch": v.sketch_path,
+        "sketch": _normalize_static_webp_path(v.sketch_path),
         "providers": prov_codes,
         "booked": booked_isos,
     }

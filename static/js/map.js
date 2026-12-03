@@ -663,7 +663,7 @@
           nextOpen: "Not on 3a2belkon yet",
           lat: p.lat,
           lon: p.lon,
-          sketch: "/static/assets/hero_lebanese_estate.jpg",
+          sketch: "/static/assets/hero_lebanese_estate.webp",
           providers: [],
           booked: [],
           isPrivateCustom: false,

@@ -23,7 +23,7 @@ os.environ["SKIP_STARTUP_SEED"] = "1"
 
 from app import create_app  # noqa: E402
 from helpers import limiter  # noqa: E402
-from models import BudgetItem, Guest, SavedVenue, ServiceBooking, User, db  # noqa: E402
+from models import BudgetItem, Guest, SavedVenue, ServiceBooking, User, VenueCatalog, db  # noqa: E402
 from seed_data import seed_database  # noqa: E402
 
 MANDATORY_DISCLAIMER = (
@@ -716,3 +716,37 @@ def test_static_agents_md_frontend_compliance():
     assert "prefers-color-scheme: dark" in theme_css
     assert "prefers-reduced-motion: reduce" in theme_css
     assert "a:link" in theme_css and "a:visited" in theme_css and "a:hover" in theme_css and "a:active" in theme_css
+
+
+def test_all_local_raster_images_use_webp_and_db_migrates_legacy_paths(app_instance, client):
+    static_dir = os.path.join(REPO_DIR, "static")
+    legacy_rasters = [
+        os.path.relpath(p, static_dir)
+        for p in glob.glob(os.path.join(static_dir, "**", "*.*"), recursive=True)
+        if p.lower().endswith((".jpg", ".jpeg", ".png"))
+    ]
+    assert legacy_rasters == [], f"Unconverted JPEG/PNG raster assets found in static/: {legacy_rasters}"
+
+    webp_assets = glob.glob(os.path.join(static_dir, "**", "*.webp"), recursive=True)
+    assert len(webp_assets) >= 12
+
+    home_html = client.get("/").get_data(as_text=True)
+    assert 'href="/static/img/favicon.svg"' in home_html
+    assert 'href="/static/lebanese_venue.webp"' in home_html
+    assert 'fetchpriority="high"' in home_html
+
+    with app_instance.app_context():
+        v1 = VenueCatalog.query.filter_by(code="v1").first()
+        assert v1 is not None and v1.sketch_path.endswith(".webp")
+        # Simulate an older PostgreSQL row holding a .jpg path and verify serializer + startup migration
+        v1.sketch_path = "/static/assets/hero_lebanese_estate.jpg"
+        db.session.commit()
+
+    map_html = client.get("/map").get_data(as_text=True)
+    assert "/static/assets/hero_lebanese_estate.webp" in map_html
+    assert "/static/assets/hero_lebanese_estate.jpg" not in map_html
+
+    with app_instance.app_context():
+        seed_database()
+        v1_reseeded = VenueCatalog.query.filter_by(code="v1").first()
+        assert v1_reseeded.sketch_path == "/static/assets/hero_lebanese_estate.webp"

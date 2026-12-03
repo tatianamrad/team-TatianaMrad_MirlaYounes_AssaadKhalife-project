@@ -25,9 +25,9 @@ body.lx-signup::before { display: none; }              /* no lily background her
   background: var(--lx-cocoa) center / cover no-repeat;
   transition: background-image 0.3s ease;
 }
-.su-photo--step-1 { background-image: url("../img/signup-step1.jpg"); }
-.su-photo--step-2 { background-image: url("../img/signup-step2.jpg"); }
-.su-photo--step-3 { background-image: url("../img/signup-step3.jpg"); }
+.su-photo--step-1 { background-image: url("../img/signup-step1.webp"); }
+.su-photo--step-2 { background-image: url("../img/signup-step2.webp"); }
+.su-photo--step-3 { background-image: url("../img/signup-step3.webp"); }
 .su-photo-inner::after {      /* dark fade at the bottom so the white text is readable */
   content: "";
   position: absolute;

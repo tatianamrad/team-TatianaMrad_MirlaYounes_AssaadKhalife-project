@@ -126,7 +126,7 @@ body {
   font-family: var(--lx-sans);
 }
 
-/* Lily corners behind the WHOLE page (static/img/lily-corners.png).
+/* Lily corners behind the WHOLE page (static/img/lily-corners.webp).
    A layer fixed to the screen, so while you scroll the lilies stay softly in the
    top-left and bottom-right corners and the content slides over them.
    In light mode, multiply blends the white image ground into ivory; in dark mode,
@@ -137,7 +137,7 @@ body::before {
   inset: 0;
   z-index: -1;
   background-color: var(--lily-bg);
-  background-image: url("../img/lily-corners.png");
+  background-image: url("../img/lily-corners.webp");
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
@@ -486,8 +486,7 @@ body::before {
   padding: 0;
 }
 
-/* Hero: dark gradient on top of the photo so the text is readable.
-   It shows static/img/hero.jpg if you add it, otherwise the existing venue photo. */
+/* Hero: dark gradient on top of the WebP venue photo so the text is readable. */
 .lx-hero {
   position: relative;
   display: flex;
@@ -497,7 +496,7 @@ body::before {
   background-color: var(--lx-cocoa);
   background-image:
     linear-gradient(180deg, rgba(74, 52, 51, 0.10) 0%, rgba(74, 52, 51, 0.30) 45%, rgba(74, 52, 51, 0.78) 100%),
-    url("../lebanese_venue.jpg");
+    url("../lebanese_venue.webp");
   background-size: cover;
   background-position: center;
   color: var(--lx-blush);
@@ -664,10 +663,10 @@ select optgroup {
 
 /* Photo slots. Each one uses a photo from static/img/ if it exists,
    otherwise a burgundy panel with the Arabic pattern (never a broken image). */
-.lx-img-venue        { background-image: url("../lebanese_venue.jpg"); }
-.lx-img-traiteur     { background-image: url("../img/traiteur.jpg"), var(--lx-pattern), linear-gradient(160deg, #F3DAD5, #E2BDB8); }
-.lx-img-photographer { background-image: url("../img/photographer.jpg"), var(--lx-pattern), linear-gradient(160deg, #DDE2D3, #B9C2AA); }
-.lx-img-zaffe        { background-image: url("../img/zaffe.jpg"), var(--lx-pattern), linear-gradient(160deg, #F2E3C9, #DCC08E); }
+.lx-img-venue        { background-image: url("../lebanese_venue.webp"); }
+.lx-img-traiteur     { background-image: url("../img/traiteur.webp"), var(--lx-pattern), linear-gradient(160deg, #F3DAD5, #E2BDB8); }
+.lx-img-photographer { background-image: url("../img/photographer.webp"), var(--lx-pattern), linear-gradient(160deg, #DDE2D3, #B9C2AA); }
+.lx-img-zaffe        { background-image: url("../img/zaffe.webp"), var(--lx-pattern), linear-gradient(160deg, #F2E3C9, #DCC08E); }
 /* "span." makes these win over the plain "background-size: cover" on the cards */
 span.lx-img-traiteur, span.lx-img-photographer, span.lx-img-zaffe {
   background-size: cover, 56px 56px, cover;

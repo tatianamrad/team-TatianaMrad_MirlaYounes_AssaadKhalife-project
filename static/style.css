@@ -525,7 +525,7 @@ button:disabled,
       rgba(251, 248, 241, 0.84) 42%,
       rgba(251, 248, 241, 0.28) 74%,
       rgba(251, 248, 241, 0) 100%),
-    url("images/hero.webp");
+    url("lebanese_venue.webp");
   background-size: cover;
   background-position: center right;
   background-repeat: no-repeat;
@@ -541,7 +541,7 @@ button:disabled,
       linear-gradient(180deg,
         rgba(251, 248, 241, 0.95) 0%,
         rgba(251, 248, 241, 0.88) 100%),
-      url("images/hero.webp");
+      url("lebanese_venue.webp");
   }
 }
 
