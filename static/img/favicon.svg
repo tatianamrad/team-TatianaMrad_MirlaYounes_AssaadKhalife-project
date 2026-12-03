@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
+  <!-- Transparent outer corners; bold champagne-gold 8-point geometric star tuned for 16px-32px tab legibility -->
+  <rect x="11" y="11" width="40" height="40" rx="1.5" fill="none" stroke="#DFBD78" stroke-width="2.5"/>
+  <rect x="11" y="11" width="40" height="40" rx="1.5" transform="rotate(45 31 31)" fill="none" stroke="#DFBD78" stroke-width="2.5"/>
+
+  <!-- Delicate crisp lily blossom & sage leaf accent at lower-left of star -->
+  <path d="M9.5 52.5C13.5 47.5 16.5 43.2 19.5 37.5" stroke="#A9B499" stroke-width="2.1" stroke-linecap="round"/>
+  <path d="M12.8 49.5C7.8 48.2 6.2 44.2 9.8 42.8C13.0 41.5 14.2 45.5 12.8 49.5Z" fill="#A9B499"/>
+  <path d="M16.2 51.0C20.2 53.6 24.8 52.8 25.4 49.8C25.8 47.4 20.6 47.8 16.2 51.0Z" fill="#A9B499"/>
+  <path d="M18.2 40.5C13.0 37.4 11.2 31.2 15.0 29.0C18.4 27.0 20.6 33.6 18.2 40.5Z" fill="#F7E9E6" stroke="#DFBD78" stroke-width="1.35" stroke-linejoin="round"/>
+  <path d="M18.2 40.5C19.8 33.4 25.0 29.4 27.8 31.8C30.0 33.8 24.8 38.8 18.2 40.5Z" fill="#FFFBF8" stroke="#DFBD78" stroke-width="1.35" stroke-linejoin="round"/>
+  <path d="M18.2 40.5C12.2 40.5 7.8 43.8 9.2 46.5C10.5 49.0 15.5 45.2 18.2 40.5Z" fill="#F7E9E6" stroke="#DFBD78" stroke-width="1.3" stroke-linejoin="round"/>
+
+  <!-- Bold, razor-sharp Cormorant Garamond Bold "3" (strengthened stroke halo for 16px browser tab clarity) -->
+  <path d="M24.84 55.43Q24.57 55.5 24.39 55.16Q24.22 54.81 24.5 54.68Q28.61 53.03 31.31 50.98Q34.02 48.92 35.63 46.7Q37.24 44.47 37.89 42.31Q38.54 40.15 38.54 38.3Q38.54 35.63 37.62 33.61Q36.69 31.59 34.98 30.49Q33.27 29.4 30.94 29.4Q30.25 29.4 29.57 29.5Q28.88 29.6 28.13 29.81Q27.92 29.88 27.79 29.47Q27.65 29.05 27.85 28.99Q32.51 27.75 34.77 25.29Q37.03 22.82 37.03 18.23Q37.03 14.87 36.04 13.02Q35.05 11.17 32.99 11.17Q30.12 11.17 27.79 13.12Q25.46 15.08 23.88 18.91Q23.81 19.05 23.4 18.98Q22.99 18.91 23.06 18.71L25.59 8.71Q25.73 8.5 26.11 8.6Q26.48 8.71 26.42 8.84Q26.14 10.01 26.55 10.38Q26.96 10.76 27.44 10.76Q28.61 10.76 30.56 10.01Q32.51 9.25 35.25 9.25Q39.57 9.25 41.76 11.65Q43.95 14.05 43.95 17.06Q43.95 19.6 42.72 21.96Q41.49 24.33 39.16 26.04Q36.83 27.75 33.54 28.44L33.61 27.34Q37.99 27.48 40.73 28.95Q43.48 30.42 44.74 32.65Q46.01 34.88 46.01 37.41Q46.01 40.5 43.78 43.85Q41.56 47.21 36.86 50.22Q32.17 53.24 24.84 55.43Z" fill="#D98B93" stroke="#D98B93" stroke-width="0.9" stroke-linejoin="round"/>
+</svg>

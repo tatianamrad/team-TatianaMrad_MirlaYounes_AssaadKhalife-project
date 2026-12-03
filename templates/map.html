@@ -78,8 +78,8 @@
     </div>
 
     <ul class="map-legend" aria-label="What the pin colours mean">
-      <li><span class="map-legend-dot map-legend-dot--ours" aria-hidden="true"></span>On 3a2belkon: calendar, vendors &amp; prices</li>
-      <li><span class="map-legend-dot map-legend-dot--online" aria-hidden="true"></span>Found online: not on 3a2belkon yet</li>
+      <li><span class="map-legend-dot map-legend-dot--ours" aria-hidden="true"></span>On <span class="lx-brand-name">3a2belkon</span>: calendar, vendors &amp; prices</li>
+      <li><span class="map-legend-dot map-legend-dot--online" aria-hidden="true"></span>Found online: not on <span class="lx-brand-name">3a2belkon</span> yet</li>
       {% if current_user and current_user.wedding %}
       <li><span class="map-legend-dot map-legend-dot--custom" aria-hidden="true"></span>Your own venues</li>
       {% endif %}
@@ -136,7 +136,7 @@
     <section class="map-s12 modal" role="dialog" aria-modal="true" aria-labelledby="authPopupTitle">
       <header class="modal-top">
         <div>
-          <span class="map-s6 spaced-caps">3a2belkon Account</span>
+          <span class="map-s6 spaced-caps"><span class="lx-brand-name">3a2belkon</span> Account</span>
           <h2 id="authPopupTitle" class="map-s13">Sign In to Continue</h2>
         </div>
         <button type="button" class="map-s14 btn-ghost" data-action="close-auth-popup" aria-label="Close sign in dialog">x</button>
@@ -236,14 +236,14 @@
     <section class="modal" role="dialog" aria-modal="true" aria-labelledby="provChatTitle">
       <header class="modal-top">
         <div>
-          <span class="map-s6 spaced-caps">3a2belkon Messaging</span>
+          <span class="map-s6 spaced-caps"><span class="lx-brand-name">3a2belkon</span> Messaging</span>
           <h2 id="provChatTitle" class="map-s10">Message Provider</h2>
         </div>
         <button type="button" class="map-s14 btn-ghost" data-action="close-provider-chat" aria-label="Close provider messaging dialog">x</button>
       </header>
       <div class="map-s15 modal-body">
         <p class="map-s27">
-          All vendor inquiries, quotes, and terms are communicated inside 3a2belkon and saved to your private Dashboard.
+          All vendor inquiries, quotes, and terms are communicated inside <span class="lx-brand-name">3a2belkon</span> and saved to your private Dashboard.
         </p>
         <div id="provChatLog" role="log" aria-live="polite" class="map-s28"></div>
         <form id="providerChatForm" method="post" action="{{ url_for('bookings.send_provider_message') }}" class="map-s29">

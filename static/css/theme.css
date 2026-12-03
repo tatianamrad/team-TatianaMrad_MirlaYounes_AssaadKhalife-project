@@ -216,7 +216,14 @@ body::before {
 }
 
 
-/* Logo: "3a2belkon" on top, "عقبالكن · LEBANON" small underneath (like the original design) */
+/* Logo: "3a2belkon" on top, "عقبالكن · LEBANON" small underneath + brand font utility */
+.lx-brand-name {
+  font-family: var(--lx-serif);
+  font-weight: 700;
+  font-variant-numeric: oldstyle-nums;
+  letter-spacing: 0.015em;
+  font-size: 1.08em;
+}
 .lx-logo {
   display: inline-flex;
   flex-direction: column;
@@ -227,6 +234,7 @@ body::before {
 .lx-logo-latin {
   font-family: var(--lx-serif);
   font-weight: 700;
+  font-variant-numeric: oldstyle-nums;
   font-size: 1.75rem;
   letter-spacing: 0.02em;
 }

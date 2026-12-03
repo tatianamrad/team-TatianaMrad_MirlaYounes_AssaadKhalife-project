@@ -5,8 +5,8 @@
 
 {% block header %}
 <header class="rsvp-header">
-  <a href="{{ url_for('public.home') }}" class="rsvp-brand">3a2belkon · <bdi lang="ar">عقْبَالْكُن</bdi></a>
-  <a href="{{ url_for('public.home') }}" class="rsvp-back">&larr; Explore 3a2belkon</a>
+  <a href="{{ url_for('public.home') }}" class="rsvp-brand"><span class="lx-brand-name">3a2belkon</span> · <bdi lang="ar">عقْبَالْكُن</bdi></a>
+  <a href="{{ url_for('public.home') }}" class="rsvp-back">&larr; Explore <span class="lx-brand-name">3a2belkon</span></a>
 </header>
 {% endblock %}
 
@@ -21,7 +21,7 @@
       <span class="spaced-caps">Mabrouk · <bdi lang="ar">عقبالكن</bdi></span>
       <h1>Thank You, {{ guest_name }}!</h1>
       <p class="alert alert-ok">Your RSVP has been sent to <strong>{{ wedding.couple_names }}</strong> ({{ wedding.wedding_date }} · {{ wedding.city }}).</p>
-      <a href="{{ url_for('public.home') }}" class="btn-cedar">Return to 3a2belkon Welcome Page</a>
+      <a href="{{ url_for('public.home') }}" class="btn-cedar">Return to <span class="lx-brand-name">3a2belkon</span> Welcome Page</a>
 
     {% else %}
       <header>
@@ -81,7 +81,7 @@
 
 {% block footer %}
 <footer>
-  <p><small>3a2belkon · <bdi lang="ar">عقبالكن</bdi> — Protected Guest Token RSVP</small></p>
+  <p><small><span class="lx-brand-name">3a2belkon</span> · <bdi lang="ar">عقبالكن</bdi> — Protected Guest Token RSVP</small></p>
   <p>This website is created for educational purposes only, as part of the GIN446 — Web Programming course, School of Engineering, USEK.</p>
 </footer>
 {% endblock %}

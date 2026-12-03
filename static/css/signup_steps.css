@@ -59,8 +59,10 @@ body.lx-signup::before { display: none; }              /* no lily background her
   text-align: center;
   color: #FFFFFF;
   font-family: var(--lx-serif);
-  font-size: 1.3rem;
-  letter-spacing: 0.08em;
+  font-weight: 700;
+  font-variant-numeric: oldstyle-nums;
+  font-size: 1.55rem;
+  letter-spacing: 0.02em;
 }
 
 /* ---------- right: steps ---------- */

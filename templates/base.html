@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="{{ color_scheme_meta or 'light dark' }}">
   <meta name="csrf-token" content="{{ csrf_token }}">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
   <title>{% block title %}3a2belkon · عقبالكن — Lebanese Wedding Planning{% endblock %}</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -164,7 +165,7 @@
         <a href="{{ url_for('planning.couple_dashboard', tab='budget') }}">Budget</a>
       </div>
     </div>
-    <p class="lx-footer-legal">Dates and prices are confirmed directly with each venue and vendor. 3a2belkon takes no online payments.</p>
+    <p class="lx-footer-legal">Dates and prices are confirmed directly with each venue and vendor. <span class="lx-brand-name">3a2belkon</span> takes no online payments.</p>
     <p class="lx-footer-disclaimer">This website is created for educational purposes only, as part of the GIN446 — Web Programming course, School of Engineering, USEK.</p>
   </footer>
   {% endblock %}

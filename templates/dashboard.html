@@ -20,7 +20,7 @@
     <div class="row-actions">
       <a href="{{ url_for('public.venues_map') }}" class="preset-tag">Browse Venues</a>
       <a href="{{ url_for('auth.profile_page') }}" class="preset-tag">My Profile</a>
-      <button type="button" class="preset-tag ai-btn" data-action="toggle-ai">Ask 3a2belkon AI</button>
+      <button type="button" class="preset-tag ai-btn" data-action="toggle-ai">Ask <span class="lx-brand-name">3a2belkon</span> AI</button>
     </div>
   </header>
 
@@ -160,7 +160,7 @@
         </div>
         <aside class="side-form-card" aria-labelledby="addCustomProviderHeading">
           <h3 id="addCustomProviderHeading">+ Add Custom Provider</h3>
-          <p class="muted">Your own band, florist or vendor. Custom providers don't use 3a2belkon messaging.</p>
+          <p class="muted">Your own band, florist or vendor. Custom providers don't use <span class="lx-brand-name">3a2belkon</span> messaging.</p>
           <form method="post" action="{{ url_for('bookings.add_custom_provider_booking') }}" data-form="provider">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <fieldset class="form-fieldset-clean">
@@ -198,7 +198,7 @@
     </section>
   </section>
 
-  <button type="button" class="concierge-fab" id="aiFab" data-action="toggle-ai" aria-controls="aiDrawer" aria-expanded="false">Ask 3a2belkon AI</button>
+  <button type="button" class="concierge-fab" id="aiFab" data-action="toggle-ai" aria-controls="aiDrawer" aria-expanded="false">Ask <span class="lx-brand-name">3a2belkon</span> AI</button>
 
   <dialog class="edit-dialog" id="shortlistEditDialog" aria-labelledby="shortlistEditTitle">
     <header class="edit-dialog-head">
@@ -322,7 +322,7 @@
 
   <aside class="concierge-drawer" id="aiDrawer" aria-labelledby="aiConciergeHeading">
     <header class="concierge-top">
-      <div><h3 id="aiConciergeHeading">3a2belkon AI Concierge</h3><p id="aiQuota"></p></div>
+      <div><h3 id="aiConciergeHeading"><span class="lx-brand-name">3a2belkon</span> AI Concierge</h3><p id="aiQuota"></p></div>
       <button type="button" data-action="toggle-ai" aria-label="Close AI concierge">&times;</button>
     </header>
     <div class="chat-log" id="aiLog" role="log" aria-live="polite">
