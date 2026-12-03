@@ -40,7 +40,7 @@
 
       <div class="lx-header-right">
         {% block header_right %}
-        {% if request.endpoint != 'public.home' %}
+        {% if request.endpoint and request.endpoint not in ('public.home', 'auth.auth_page') %}
         <div class="currency-switch" role="group" aria-label="Display currency">
           <button type="button" class="curr-btn" data-curr="USD">$ USD</button>
           <button type="button" class="curr-btn" data-curr="LBP">LBP <bdi lang="ar">ل.ل.</bdi></button>
