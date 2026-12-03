@@ -49,7 +49,7 @@ body.map-viewport-body {
   height: 40px;
   display: flex;
   align-items: center;
-  background: #FFFFFF;
+  background: var(--paper, #FFFFFF);
   border: 1px solid var(--lx-line, #EEDDD8);
   border-radius: 999px;
   padding: 0 12px;
@@ -95,7 +95,7 @@ body.map-viewport-body {
   padding: 0 13px;
   border-radius: 999px;
   border: 1px solid var(--lx-line, #EEDDD8);
-  background: #FFFFFF;
+  background: var(--paper, #FFFFFF);
   color: var(--lx-ink, #3E302E);
   font-family: var(--lx-sans, "Jost", system-ui, sans-serif);
   font-size: 0.82rem;
@@ -147,7 +147,7 @@ body.map-viewport-body {
   max-width: min(380px, 92vw);
   max-height: 290px;
   overflow-y: auto;
-  background: #FFFFFF;
+  background: var(--paper, #FFFFFF);
   border: 1px solid var(--lx-line, #EEDDD8);
   border-radius: 12px;
   box-shadow: var(--shadow-md);
@@ -432,7 +432,7 @@ body.map-viewport-body {
    "preset-tag" had no style of its own, so these got style.css's rose button;
    the Message text was rose too, so it was invisible. White with rose text instead. */
 .venue-right-tab .preset-tag {
-  background: #FFFFFF;
+  background: var(--paper, #FFFFFF);
   color: var(--lx-rose);
   border: 1px solid var(--lx-rose);
   border-radius: 999px;
@@ -545,7 +545,7 @@ body.map-viewport-body {
 
 .right-tab-header {
   padding: 14px 18px;
-  background: #FFFFFF;
+  background: var(--paper, #FFFFFF);
   border-bottom: 1px solid var(--lx-line, #EEDDD8);
   display: flex;
   justify-content: space-between;
@@ -563,7 +563,7 @@ body.map-viewport-body {
 }
 
 .right-tab-sketch {
-  background: #FFFFFF;
+  background: var(--paper, #FFFFFF);
   border: 1px solid var(--lx-line, #EEDDD8);
   border-radius: 6px;
   padding: 12px;
@@ -572,7 +572,7 @@ body.map-viewport-body {
 .right-tab-sketch img { width: 100%; height: 150px; object-fit: contain; margin: 0 auto; }
 
 .right-tab-box {
-  background: #FFFFFF;
+  background: var(--paper, #FFFFFF);
   border: 1px solid var(--lx-line, #EEDDD8);
   border-radius: 6px;
   padding: 13px 14px;
@@ -635,7 +635,7 @@ body.list-open .pullup-list-sheet { position: static; height: auto; transition: 
 body.list-open .pullup-sheet-body { overflow: visible; }
 
 .pullup-sheet-header {
-  background: #FFFFFF;
+  background: var(--paper, #FFFFFF);
   padding: 12px clamp(16px, 3vw, 32px);
   border-bottom: 1px solid var(--lx-line, #EEDDD8);
   display: flex;
@@ -660,7 +660,7 @@ body.list-open .pullup-sheet-body { overflow: visible; }
 }
 
 .venue-card {
-  background: #FFFFFF;
+  background: var(--paper, #FFFFFF);
   border: 1px solid var(--lx-line, #EEDDD8);
   border-radius: 6px;
   overflow: hidden;
@@ -686,7 +686,7 @@ body.list-open .pullup-sheet-body { overflow: visible; }
 }
 
 .vendor-card {
-  background: #FFFFFF;
+  background: var(--paper, #FFFFFF);
   border: 1px solid var(--lx-line, #EEDDD8);
   border-radius: 6px;
   padding: 20px;
@@ -854,7 +854,7 @@ body.list-open .pullup-sheet-body { overflow: visible; }
   padding:10px 14px;
   border-radius:6px;
   border:1px solid var(--line-strong);
-  background:#FFFFFF;
+  background:var(--paper, #FFFFFF);
   color:var(--ink);
   font-size:0.84rem;
   font-weight:700;
@@ -893,7 +893,7 @@ body.list-open .pullup-sheet-body { overflow: visible; }
 .map-s28 {
   height:210px;
   overflow-y:auto;
-  background:#FFFFFF;
+  background:var(--paper, #FFFFFF);
   border:1px solid var(--line-strong);
   border-radius:6px;
   padding:12px;
@@ -912,7 +912,7 @@ input.map-s30 {
   border:1px solid var(--line-strong);
   border-radius:4px;
   font-size:0.84rem;
-  background:#FFFFFF;
+  background:var(--paper, #FFFFFF);
 }
 .map-s31 {
   padding:2px 9px;
@@ -1049,7 +1049,7 @@ input.map-s30 {
 }
 .map-s59 {
   grid-column:1/-1;
-  background:#FFFFFF;
+  background:var(--paper, #FFFFFF);
   border:1px solid var(--line-strong);
   border-radius:6px;
   padding:34px;
@@ -1143,4 +1143,80 @@ input.map-s30 {
   font-size:0.68rem;
   opacity:0.76;
   margin-top:3px;
+}
+
+/* ---- Strict CSP / Safe-DOM class & custom-property helpers ---- */
+.slippy-tile {
+  transform: translate3d(var(--tx, 0px), var(--ty, 0px), 0);
+}
+.gmap-marker {
+  left: var(--pin-x, 0px);
+  top: var(--pin-y, 0px);
+}
+.gmap-marker-label--shifted {
+  transform: translateX(var(--shift-x, 0px));
+}
+.filter-dropdown-menu {
+  left: var(--pop-left, 0px);
+}
+.ink-sketch {
+  width: 100%;
+  height: auto;
+}
+.preset-tag.is-active-sheet-tab {
+  background: var(--cedar);
+  color: #FFFFFF;
+  border-color: var(--cedar);
+}
+.map-s17.is-active-pop-tab,
+.map-s18.is-active-pop-tab {
+  background: var(--cedar);
+  color: #FFFFFF;
+}
+.map-s17:not(.is-active-pop-tab),
+.map-s18:not(.is-active-pop-tab) {
+  background: transparent;
+  color: var(--ink-soft);
+}
+.map-chat-bubble {
+  padding: 8px 12px;
+  border-radius: 6px;
+  max-width: 86%;
+}
+.map-chat-bubble--me {
+  background: var(--cedar);
+  color: #FFFFFF;
+  align-self: flex-end;
+}
+.map-chat-bubble--them {
+  background: var(--paper-warm);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  align-self: flex-start;
+}
+.map-slim-footer {
+  flex: 0 0 auto;
+  padding: 4px 12px;
+  text-align: center;
+  font-size: 0.72rem;
+  color: var(--muted);
+  background: var(--lx-ivory, #FFFBF8);
+  border-top: 1px solid var(--lx-line, #EEDDD8);
+  z-index: 45;
+}
+.map-slim-footer p {
+  margin: 0;
+}
+
+@media (prefers-color-scheme: dark) {
+  .gmap-marker-label,
+  .map-legend,
+  .map-float-btn,
+  .map-zoom-pill,
+  .zoom-btn,
+  .map-attribution {
+    background: rgba(37, 29, 29, 0.94);
+    color: var(--lx-ink);
+    border-color: var(--line-strong);
+  }
 }

@@ -12,6 +12,7 @@
 
 /* ---------- 1. Colours & fonts ---------- */
 :root {
+  color-scheme: light dark;
   --lx-rose:       #9A5C62;   /* dusty rose: buttons, links, logo (white text on it stays readable) */
   --lx-cocoa:      #4A3433;   /* deep rose-brown: footer, headings */
   --lx-blush:      #F7E9E6;   /* fairy pink: soft section backgrounds */
@@ -108,6 +109,24 @@ body::before {
 }
 
 [lang="ar"] { font-family: var(--lx-arabic); }
+
+/* Standard LVHA link pseudo-class cascade (zero-specificity :where so button classes win) */
+:where(a:link) { color: inherit; }
+:where(a:visited) { color: inherit; }
+:where(a:hover) { color: var(--lx-rose); }
+:where(a:active) { opacity: 0.88; }
+
+[hidden] { display: none !important; }
+.form-fieldset-clean { border: 0; padding: 0; margin: 0; min-width: 0; }
+.lx-search-fieldset { display: contents; }
+.lx-footer-disclaimer {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 6px clamp(16px, 3vw, 32px) 22px;
+  text-align: center;
+  font-size: 0.78rem;
+  color: rgba(255, 251, 248, 0.78);
+}
 
 /* ---------- 2. Header + side menu ---------- */
 .lx-header {
@@ -397,7 +416,6 @@ body::before {
   background-color: var(--lx-cocoa);
   background-image:
     linear-gradient(180deg, rgba(74, 52, 51, 0.10) 0%, rgba(74, 52, 51, 0.30) 45%, rgba(74, 52, 51, 0.78) 100%),
-    url("../img/hero.jpg"),
     url("../lebanese_venue.jpg");
   background-size: cover;
   background-position: center;
@@ -792,5 +810,121 @@ span.lx-img-traiteur, span.lx-img-photographer, span.lx-img-zaffe {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lx-drawer, .lx-drawer-backdrop, .lx-card, .lx-btn { transition: none; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- 7. Automatic OS Dark Mode (GIN446 Week 2B) ---------- */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --white:         #251D1D;
+    --lx-ivory:      #181313;
+    --lx-blush:      #2B2021;
+    --lx-petal:      #3B292B;
+    --lx-rose:       #D58E95;
+    --lx-cocoa:      #F3E5E2;
+    --lx-gold:       #DFBD78;
+    --lx-gold-deep:  #E5C687;
+    --lx-ink:        #F6ECE9;
+    --lx-stone:      #C7B2AD;
+    --lx-line:       #3F2F2E;
+    --text:          #F6ECE9;
+    --text-soft:     #DFCCC7;
+    --text-faint:    #C7B2AD;
+    --ink:           #F6ECE9;
+    --ink-soft:      #DFCCC7;
+    --muted:         #C7B2AD;
+    --line:          #3F2F2E;
+    --line-strong:   #57403E;
+    --paper:         #251D1D;
+    --paper-warm:    #1E1717;
+    --cedar:         #B86B73;
+    --cedar-dark:    #8D4B52;
+    --cedar-tint:    #2F2123;
+    --brass-light:   #3E311E;
+    --booked-bg:     #422025;
+    --booked-ink:    #F8B0B7;
+    --open-bg:       #1F3526;
+    --open-ink:      #ACE4BA;
+  }
+
+  body::before {
+    opacity: 0.08;
+    background-blend-mode: soft-light;
+  }
+
+  .lx-hero h1 em,
+  .lx-link-light {
+    color: #F7E9E6;
+  }
+
+  .lx-footer {
+    background-color: #221717;
+    color: rgba(255, 251, 248, 0.9);
+  }
+  .lx-footer .lx-logo-latin,
+  .lx-footer a {
+    color: #F6ECE9;
+  }
+
+  .lx-btn-dark {
+    background: #3A2A29;
+    color: #F6ECE9;
+    border-color: var(--line-strong);
+  }
+  .lx-btn-dark:hover {
+    background: #4C3736;
+  }
+  .lx-btn-rose {
+    background: #B86B73;
+    color: #FFFFFF;
+  }
+  .lx-btn-rose:hover {
+    background: #9E565E;
+  }
+
+  .lx-search {
+    background: rgba(37, 29, 29, 0.96);
+    border: 1px solid var(--line-strong);
+  }
+
+  .lx-card,
+  .cal-cell {
+    background: var(--paper);
+  }
+  .lx-tool:hover,
+  .lx-btn-blush:hover {
+    background: var(--lx-blush);
+  }
+
+  .dash-banner,
+  .profile-hero-card {
+    background: linear-gradient(135deg, #7D464C 0%, #3E2426 100%);
+  }
+
+  .at-tab.active {
+    background: var(--paper);
+    color: var(--lx-ink);
+  }
+
+  .pill-amber {
+    background: #3E311E;
+    color: #F2D49B;
+  }
+
+  input, select, textarea {
+    background-color: var(--paper-warm);
+    color: var(--lx-ink);
+    border-color: var(--line-strong);
+  }
+
+  .su-next {
+    background: #B86B73;
+    color: #FFFFFF;
+  }
+
+  .ink-sketch { mix-blend-mode: normal; }
 }

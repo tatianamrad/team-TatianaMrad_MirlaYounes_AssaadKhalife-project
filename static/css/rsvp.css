@@ -1,10 +1,19 @@
 :root {
+  color-scheme: light dark;
   --paper: #FAF8F4; --paper-warm: #F3EFE7; --ink: #1D1C1A; --ink-soft: #4A4741; --muted: #767167;
   --cedar: #2C4639; --cedar-dark: #1E3228; --brass: #A67C46; --line: #E3DDD1; --line-strong: #CEC5B4;
   --booked-bg: #FBE9E7; --booked-ink: #9E2A2B; --open-bg: #E7F3EC; --open-ink: #235D3A;
   --serif: Georgia, "Palatino Linotype", "Book Antiqua", Palatino, serif;
   --sans: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
 }
+[hidden] { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.form-fieldset-clean { border: 0; padding: 0; margin: 0; min-width: 0; }
+.rsvp-fieldset { display: flex; flex-direction: column; gap: 12px; }
+a:link { color: inherit; }
+a:visited { color: inherit; }
+a:hover { color: var(--cedar); }
+a:active { opacity: 0.88; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { background: var(--paper); color: var(--ink); font-family: var(--sans); min-height: 100vh; display: flex; flex-direction: column; justify-content: space-between; line-height: 1.55; }
 a { color: inherit; text-decoration: none; }
@@ -49,4 +58,13 @@ a.btn-cedar { display: inline-block; text-align: center; }
 .pill-green { background: var(--open-bg); color: var(--open-ink); }
 .pill-red { background: var(--booked-bg); color: var(--booked-ink); }
 
-footer { text-align: center; padding: 20px; font-size: 0.8rem; color: var(--muted); border-top: 1px solid var(--line); background: var(--paper-warm); }
+footer { text-align: center; padding: 20px; font-size: 0.8rem; color: var(--muted); border-top: 1px solid var(--line); background: var(--paper-warm); display: flex; flex-direction: column; gap: 6px; }
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #1A1715; --paper-warm: #221E1B; --ink: #F4EFE8; --ink-soft: #D8CFC3; --muted: #B0A698;
+    --cedar: #527B67; --cedar-dark: #3E6050; --brass: #D4AA6A; --line: #38322C; --line-strong: #4C443C;
+    --booked-bg: #3D1F20; --booked-ink: #F4A6A7; --open-bg: #1E3325; --open-ink: #A3DFB5;
+  }
+  .rsvp-header, .rsvp-card { background: #24201D; }
+}

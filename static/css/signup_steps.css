@@ -22,9 +22,12 @@ body.lx-signup::before { display: none; }              /* no lily background her
   height: 100%;
   overflow: hidden;
   border-radius: 18px;
-  background: var(--lx-cocoa) center / cover no-repeat;   /* the photo is set by JavaScript */
+  background: var(--lx-cocoa) center / cover no-repeat;
   transition: background-image 0.3s ease;
 }
+.su-photo--step-1 { background-image: url("../img/signup-step1.jpg"); }
+.su-photo--step-2 { background-image: url("../img/signup-step2.jpg"); }
+.su-photo--step-3 { background-image: url("../img/signup-step3.jpg"); }
 .su-photo-inner::after {      /* dark fade at the bottom so the white text is readable */
   content: "";
   position: absolute;
@@ -139,8 +142,10 @@ body.lx-signup::before { display: none; }              /* no lily background her
 
 /* step 2 + 3 fields */
 .su-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 22px; margin-top: 32px; }
-.su-field label { display: block; margin-bottom: 8px; color: var(--lx-ink); }
-.su-field label small { color: var(--lx-stone); font-size: 0.9em; }
+.su-field label,
+.su-group-label { display: block; margin-bottom: 8px; color: var(--lx-ink); }
+.su-field label small,
+.su-group-label small { color: var(--lx-stone); font-size: 0.9em; }
 .su-field input {
   width: 100%;
   padding: 14px 14px;
@@ -198,4 +203,20 @@ body.lx-signup::before { display: none; }              /* no lily background her
   .su-photo { display: none; }
   .su-grid { grid-template-columns: 1fr; }
   .su-progress li .su-label { display: none; }
+}
+
+.su-slim-footer {
+  padding: 10px 18px;
+  text-align: center;
+  font-size: 0.76rem;
+  color: var(--lx-stone);
+  border-top: 1px solid var(--lx-line);
+  background: var(--lx-ivory);
+}
+.su-slim-footer p { margin: 0; }
+
+@media (prefers-color-scheme: dark) {
+  body.lx-signup { background: var(--lx-ivory); }
+  .su-choice,
+  .su-field input { background: var(--paper); color: var(--lx-ink); }
 }
