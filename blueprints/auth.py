@@ -26,7 +26,7 @@ from helpers import (
     wants_json,
 )
 from models import User, Wedding, db
-from validators import VALID_REGIONS, clean_iso_date, validate_login, validate_signup
+from validators import VALID_WEDDING_REGIONS, clean_iso_date, validate_login, validate_signup
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -71,6 +71,33 @@ def auth_page():
 @auth_bp.route("/register")
 def register_page():
     return redirect(url_for("auth.auth_page", mode="register", next=request.args.get("next", "")))
+
+
+@auth_bp.route("/onboarding")
+@login_required
+def onboarding_page():
+    """First-time couple onboarding wizard (for brand-new Google OAuth sign-ins)."""
+    user = get_current_user()
+    curr, rate = get_currency_prefs()
+    couple_data = serialize_couple_workspace(user)
+    next_url = _safe_internal_next(request.args.get("next", ""), default="/dashboard")
+    name_parts = (user.name or "").strip().split(None, 1)
+    first_guess = name_parts[0] if name_parts else ""
+    last_guess = name_parts[1] if len(name_parts) > 1 else ""
+
+    bootstrap = {
+        "signedIn": True,
+        "onboardingMode": True,
+        "prefillFirst": first_guess,
+        "prefillLast": last_guess,
+        "nextUrl": next_url,
+        "googleConfigured": is_google_oauth_configured(),
+        "currency": curr,
+        "lbpRate": rate,
+        "csrfToken": get_csrf_token(),
+        "couple": couple_data,
+    }
+    return render_template("signup_steps.html", page_bootstrap=bootstrap)
 
 
 @auth_bp.route("/profile")
@@ -140,18 +167,18 @@ def signup():
         flash(msg)
         return redirect(url_for("auth.auth_page", mode="register"))
 
-    city = str(payload.get("city", "Byblos")).strip()
-    if city not in VALID_REGIONS:
-        city = "Byblos"
-    w_date = clean_iso_date(payload.get("wedding_date"), "2027-08-28")
+    city = str(payload.get("city", "All of Lebanon")).strip()
+    if city not in VALID_WEDDING_REGIONS:
+        city = "All of Lebanon"
+    w_date = clean_iso_date(payload.get("wedding_date"), "TBD")
     curr_choice = str(payload.get("currency", "USD")).strip().upper()
     _, rate = get_currency_prefs()
     try:
-        raw_budget = Decimal(str(payload.get("budget_total", "35000")))
+        raw_budget = Decimal(str(payload.get("budget_total", "0")))
     except (InvalidOperation, ValueError):
-        raw_budget = Decimal("35000")
+        raw_budget = Decimal("0")
     budget_usd = (raw_budget / Decimal(str(rate))) if curr_choice == "LBP" else raw_budget
-    budget_usd = max(Decimal("500.00"), budget_usd.quantize(Decimal("0.01")))
+    budget_usd = max(Decimal("0.00"), budget_usd.quantize(Decimal("0.01")))
 
     account_name = str(payload.get("account_name", "")).strip()[:120] or couple_names
     user = User(
@@ -250,6 +277,26 @@ def google_login():
     next_dest = _safe_internal_next(request.args.get("next", ""), default="/dashboard")
     session["oauth_next"] = next_dest
 
+    # Preserve wizard answers if the user clicked "Continue with Google" on Step 3 of signup_steps
+    pre_couple = str(request.args.get("couple_names", "")).strip()[:180]
+    if pre_couple:
+        pre_city = str(request.args.get("city", "All of Lebanon")).strip()
+        if pre_city not in VALID_WEDDING_REGIONS:
+            pre_city = "All of Lebanon"
+        try:
+            pre_budget = max(Decimal("0.00"), Decimal(str(request.args.get("budget_total", "0"))).quantize(Decimal("0.01")))
+        except (InvalidOperation, ValueError):
+            pre_budget = Decimal("0.00")
+        session["oauth_onboarding"] = {
+            "couple_names": pre_couple,
+            "wedding_date": clean_iso_date(request.args.get("wedding_date"), "TBD"),
+            "city": pre_city,
+            "budget_usd": str(pre_budget),
+            "stage": str(request.args.get("stage", "")).strip()[:24],
+        }
+    else:
+        session.pop("oauth_onboarding", None)
+
     if not is_google_oauth_configured():
         flash("Google Sign-In is temporarily unavailable until GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set in .env.")
         return redirect(url_for("auth.auth_page", next=next_dest))
@@ -263,6 +310,7 @@ def google_login():
 def google_callback():
     """Verify Google OIDC callback, link or provision Couple + Wedding, and establish session."""
     next_dest = _safe_internal_next(session.pop("oauth_next", ""), default="/dashboard")
+    pre_onboard = session.pop("oauth_onboarding", None)
 
     if not is_google_oauth_configured():
         return redirect(url_for("auth.auth_page", next=next_dest))
@@ -283,7 +331,7 @@ def google_callback():
             flash("Google Sign-In did not return a verified email address.")
             return redirect(url_for("auth.auth_page", next=next_dest))
 
-        couple_names = (raw_name[:180] if raw_name else email.split("@")[0].title()) or "New Couple"
+        display_name = (raw_name[:160] if raw_name else email.split("@")[0].title()) or "New Couple"
 
         active_user = get_current_user()
         if active_user:
@@ -306,9 +354,10 @@ def google_callback():
             flash("This account has been deactivated.")
             return redirect(url_for("auth.auth_page"))
 
+        is_first_time = user is None or user.wedding is None
         if not user:
             user = User(
-                name=couple_names,
+                name=display_name,
                 email=email,
                 google_id=sub,
                 password_hash=None,
@@ -321,13 +370,27 @@ def google_callback():
             db.session.flush()
 
         if not user.wedding:
+            if isinstance(pre_onboard, dict) and pre_onboard.get("couple_names"):
+                c_names = str(pre_onboard["couple_names"])[:180]
+                w_date = clean_iso_date(pre_onboard.get("wedding_date"), "TBD")
+                w_city = pre_onboard.get("city") if pre_onboard.get("city") in VALID_WEDDING_REGIONS else "All of Lebanon"
+                try:
+                    w_budget = max(Decimal("0.00"), Decimal(str(pre_onboard.get("budget_usd", "0"))))
+                except (InvalidOperation, ValueError):
+                    w_budget = Decimal("0.00")
+            else:
+                c_names = display_name[:180]
+                w_date = "TBD"
+                w_city = "All of Lebanon"
+                w_budget = Decimal("0.00")
+
             db.session.add(
                 Wedding(
                     user_id=user.id,
-                    couple_names=couple_names,
-                    wedding_date="2027-08-28",
-                    city="Byblos",
-                    budget_total_usd=Decimal("35000.00"),
+                    couple_names=c_names,
+                    wedding_date=w_date,
+                    city=w_city,
+                    budget_total_usd=w_budget,
                     rsvp_token=generate_rsvp_token(),
                     rsvp_open=True,
                 )
@@ -335,6 +398,14 @@ def google_callback():
 
         db.session.commit()
         establish_authenticated_session(user)
+
+        # If this is a brand-new Google user who hasn't filled out wedding details yet, send them to /onboarding
+        if is_first_time and not (isinstance(pre_onboard, dict) and pre_onboard.get("couple_names")):
+            return redirect(url_for("auth.onboarding_page", next=next_dest))
+
+        if isinstance(pre_onboard, dict) and pre_onboard.get("stage") == "venue" and next_dest == "/dashboard":
+            next_dest = "/map"
+
         flash(f"Welcome, {user.wedding.couple_names}! Let's start planning.", "welcome")
         return redirect(next_dest)
     except Exception as exc:

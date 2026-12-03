@@ -146,7 +146,8 @@ body.lx-signup::before { display: none; }              /* no lily background her
 .su-group-label { display: block; margin-bottom: 8px; color: var(--lx-ink); }
 .su-field label small,
 .su-group-label small { color: var(--lx-stone); font-size: 0.9em; }
-.su-field input {
+.su-field input,
+.su-field select {
   width: 100%;
   padding: 14px 14px;
   border: 1px solid var(--lx-line);

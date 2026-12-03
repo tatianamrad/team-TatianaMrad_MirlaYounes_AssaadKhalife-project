@@ -64,12 +64,13 @@
 
           <div class="profile-s10">
             <div class="field">
-              <label for="profWeddingDate">Celebration Date</label>
-              <input type="date" id="profWeddingDate" name="wedding_date" required>
+              <label for="profWeddingDate">Celebration Date <small>(leave blank if deciding)</small></label>
+              <input type="date" id="profWeddingDate" name="wedding_date">
             </div>
             <div class="field">
               <label for="profRegion">Preferred Region</label>
               <select id="profRegion" name="city">
+                <option value="All of Lebanon">All of Lebanon (deciding)</option>
                 <option value="Byblos">Byblos</option>
                 <option value="Keserwan">Keserwan</option>
                 <option value="Batroun">Batroun</option>
@@ -82,7 +83,7 @@
           <div class="profile-s11">
             <div class="field">
               <label for="profBudget">Target Total Budget</label>
-              <input type="number" id="profBudget" name="budget_total" min="500" step="500" required>
+              <input type="number" id="profBudget" name="budget_total" min="0" step="500">
             </div>
             <div class="field">
               <label for="profBudgetCurrency">Currency</label>

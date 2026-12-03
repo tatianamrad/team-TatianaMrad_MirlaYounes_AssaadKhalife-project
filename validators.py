@@ -4,6 +4,7 @@ import re
 EMAIL_RE = re.compile(r"^[\w.+-]+@[\w-]+\.[\w.-]+$")
 ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 VALID_REGIONS = {"Keserwan", "Byblos", "Batroun", "Beirut", "Mount Lebanon"}
+VALID_WEDDING_REGIONS = VALID_REGIONS | {"All of Lebanon"}
 VALID_RSVP_STATUSES = {"pending", "attending", "declined"}
 VALID_BUDGET_STAGES = {"Raaboun Paid", "Settled", "Planned"}
 VALID_BOOKING_STATUSES = {"requested", "contacted", "confirmed", "cancelled"}
@@ -63,8 +64,10 @@ def validate_login(form):
     return errors, email
 
 
-def clean_iso_date(value, fallback="2027-08-28"):
+def clean_iso_date(value, fallback="TBD"):
     val = str(value or "").strip()
+    if val.upper() == "TBD":
+        return "TBD"
     return val if ISO_DATE_RE.match(val) else fallback
 
 

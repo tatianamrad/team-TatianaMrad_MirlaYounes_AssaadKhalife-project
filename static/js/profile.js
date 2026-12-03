@@ -4,14 +4,16 @@
 (() => {
   function syncProfBudgetCurrency() {
     const w = currentWedding();
-    const baseUsd = w ? w.budgetUsd : 35000;
+    const baseUsd = w ? Number(w.budgetUsd) || 0 : 0;
     const curr = document.getElementById("profBudgetCurrency").value;
     const inp = document.getElementById("profBudget");
     if (curr === "LBP") {
-      inp.value = String(Math.round(baseUsd * app.lbpRate));
+      inp.value = baseUsd > 0 ? String(Math.round(baseUsd * app.lbpRate)) : "";
+      inp.placeholder = "0 (TBD)";
       inp.step = "10000000";
     } else {
-      inp.value = String(Math.round(baseUsd));
+      inp.value = baseUsd > 0 ? String(Math.round(baseUsd)) : "";
+      inp.placeholder = "0 (TBD)";
       inp.step = "500";
     }
   }
@@ -23,14 +25,16 @@
       return;
     }
 
+    const dateLabel = w.date && w.date !== "TBD" ? w.date : "Date TBD";
+    const cityLabel = w.city || "All of Lebanon";
     document.getElementById("profAvatarInitials").textContent = coupleInitials(w.couple);
     document.getElementById("profHeroName").textContent = w.couple;
-    document.getElementById("profHeroSub").textContent = `${w.email} · ${w.city} · ${w.date}`;
+    document.getElementById("profHeroSub").textContent = `${w.email} · ${cityLabel} · ${dateLabel}`;
 
     document.getElementById("profCoupleNames").value = w.couple;
     document.getElementById("profEmailReadonly").value = w.email;
-    document.getElementById("profWeddingDate").value = w.date;
-    document.getElementById("profRegion").value = w.city;
+    document.getElementById("profWeddingDate").value = w.date && w.date !== "TBD" ? w.date : "";
+    document.getElementById("profRegion").value = w.city || "All of Lebanon";
     document.getElementById("profBudgetCurrency").value = app.currency;
     syncProfBudgetCurrency();
 
@@ -67,9 +71,9 @@
     try {
       const payload = {
         couple_names: document.getElementById("profCoupleNames").value.trim(),
-        wedding_date: document.getElementById("profWeddingDate").value,
+        wedding_date: document.getElementById("profWeddingDate").value || "TBD",
         city: document.getElementById("profRegion").value,
-        budget_total: Number(document.getElementById("profBudget").value) || 35000,
+        budget_total: Number(document.getElementById("profBudget").value) || 0,
         currency: document.getElementById("profBudgetCurrency").value
       };
       const { data } = await apiPost("/wedding/update", payload);

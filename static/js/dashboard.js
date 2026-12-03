@@ -148,17 +148,25 @@
     const attending = guests.filter(g => g.status === "attending");
     const seats = attending.reduce((s, g) => s + 1 + Number(g.plus || 0), 0);
     const spent = budget.reduce((s, b) => s + Number(b.act || 0), 0);
-    const pct = Math.min(100, Math.round((spent / Math.max(1, w.budgetUsd)) * 100));
+    const hasTargetBudget = Number(w.budgetUsd) > 0;
+    const pct = hasTargetBudget ? Math.min(100, Math.round((spent / w.budgetUsd) * 100)) : 0;
     const quota = `${w.chatCountToday}/${w.dailyAiLimit || 15}`;
+    const dateLabel = w.date && w.date !== "TBD" ? w.date : "Date TBD";
+    const cityLabel = w.city && w.city !== "All of Lebanon" ? `${w.city}, Lebanon` : "All of Lebanon";
+    const budgetLabel = hasTargetBudget ? `Target Budget ${formatMoney(w.budgetUsd)}` : "Target Budget TBD";
 
     setText("coupleHeading", `${w.couple}'s Wedding Atelier`);
-    setText("coupleMeta", `${w.date} · ${w.city}, Lebanon · Target Budget ${formatMoney(w.budgetUsd)}`);
+    setText("coupleMeta", `${dateLabel} · ${cityLabel} · ${budgetLabel}`);
     setText("aiQuota", `Daily Quota: ${quota} prompts used`);
 
     const kpis = [
       ["Shortlisted Venues", saved.length + custom.length, `${saved.length} directory · ${custom.length} custom`],
       ["Confirmed Seats", `${seats} Seats`, `${attending.length} attending of ${guests.length} households`],
-      ["Actual vs. Target Budget", formatMoneyCompact(spent), `${pct}% of ${formatMoneyCompact(w.budgetUsd)} target`],
+      [
+        "Actual vs. Target Budget",
+        formatMoneyCompact(spent),
+        hasTargetBudget ? `${pct}% of ${formatMoneyCompact(w.budgetUsd)} target` : "Set target budget in Profile"
+      ],
       ["Bookings & AI Concierge", `${bookings.length} Active`, `AI Concierge: ${quota} today`]
     ];
     byId("kpiGrid").replaceChildren(
@@ -255,7 +263,12 @@
     );
 
     // Budget
-    setText("budgetTotals", `${formatMoney(spent)} Actual / ${formatMoney(w.budgetUsd)} Target (${pct}%)`);
+    setText(
+      "budgetTotals",
+      hasTargetBudget
+        ? `${formatMoney(spent)} Actual / ${formatMoney(w.budgetUsd)} Target (${pct}%)`
+        : `${formatMoney(spent)} Actual · Target Budget TBD`
+    );
     byId("meterFill").style.setProperty("--meter-pct", `${pct}%`);
     byId("meter").setAttribute("aria-valuenow", String(pct));
     setText("thEst", `Est. (${app.currency})`);

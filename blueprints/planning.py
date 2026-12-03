@@ -29,6 +29,7 @@ from seed_data import hydrate_missing_coordinates_via_geoapify
 from validators import (
     VALID_REGIONS,
     VALID_SHORTLIST_STATUSES,
+    VALID_WEDDING_REGIONS,
     clean_iso_date,
     clean_shortlist_rating,
 )
@@ -569,15 +570,20 @@ def wedding_update():
     w, d = user.wedding, _data()
     names = str(d.get("couple_names", w.couple_names)).strip()[:180] or w.couple_names
     w.couple_names = names
-    user.name = names
-    w.wedding_date = clean_iso_date(d.get("wedding_date"), w.wedding_date)
+    account_name = str(d.get("account_name", "")).strip()[:160]
+    user.name = account_name or names
+    if "wedding_date" in d:
+        raw_date = str(d.get("wedding_date") or "").strip()
+        w.wedding_date = "TBD" if not raw_date else clean_iso_date(raw_date, w.wedding_date)
     city = str(d.get("city", w.city)).strip()
-    w.city = city if city in VALID_REGIONS else w.city
+    if city in VALID_WEDDING_REGIONS:
+        w.city = city
     curr_choice = str(d.get("currency", "USD")).strip().upper()
-    w.budget_total_usd = max(
-        Decimal("500.00"),
-        _to_usd(d.get("budget_total", w.budget_total_usd), curr_choice),
-    )
+    if "budget_total" in d:
+        w.budget_total_usd = max(
+            Decimal("0.00"),
+            _to_usd(d.get("budget_total"), curr_choice),
+        )
     if not commit_or_rollback():
         return _err("Could not save profile changes.", 500)
     if curr_choice in ("USD", "LBP"):

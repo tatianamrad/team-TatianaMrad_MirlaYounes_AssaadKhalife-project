@@ -25,7 +25,7 @@
       <ol class="su-progress" aria-label="Sign-up steps">
         <li data-step="1" aria-current="step"><span class="su-num">1</span><span class="su-label">Get started</span></li>
         <li data-step="2"><span class="su-num">2</span><span class="su-label">The basics</span></li>
-        <li data-step="3"><span class="su-num">3</span><span class="su-label">Finish up</span></li>
+        <li data-step="3" id="suProgressStep3"><span class="su-num">3</span><span class="su-label">Finish up</span></li>
       </ol>
 
       <section class="su-step" id="suStep1">
@@ -63,23 +63,34 @@
           <div class="su-field"><label for="suDate">Wedding date <small>(you can change it later)</small></label><input type="date" id="suDate" name="wedding_date"></div>
           <label class="su-check" for="suUndecided"><input type="checkbox" id="suUndecided" name="undecided_date"> We're still deciding</label>
           <div class="su-field su-wide">
+            <label for="suCity">Preferred region <small>(you can change it later)</small></label>
+            <select id="suCity" name="city">
+              <option value="All of Lebanon">All of Lebanon (still deciding)</option>
+              <option value="Beirut">Beirut</option>
+              <option value="Mount Lebanon">Mount Lebanon</option>
+              <option value="Keserwan">Keserwan</option>
+              <option value="Byblos">Byblos</option>
+              <option value="Batroun">Batroun</option>
+            </select>
+          </div>
+          <div class="su-field su-wide">
             <span class="su-group-label" id="suBudgetGroupLbl">Estimated budget <small>(you can change it later)</small></span>
             <div class="su-choices su-choices--budget" id="suBudgetChoices" role="group" aria-labelledby="suBudgetGroupLbl">
               <button type="button" class="su-choice" data-budget="15000" aria-pressed="false">Under $20,000</button>
               <button type="button" class="su-choice" data-budget="30000" aria-pressed="false">$20,000 – $35,000</button>
               <button type="button" class="su-choice" data-budget="45000" aria-pressed="false">$35,000 – $50,000</button>
               <button type="button" class="su-choice" data-budget="60000" aria-pressed="false">$50,000+</button>
-              <button type="button" class="su-choice" data-budget="35000" aria-pressed="false">Not sure yet</button>
+              <button type="button" class="su-choice" data-budget="0" aria-pressed="false">Not sure yet</button>
             </div>
           </div>
         </fieldset>
-        <p class="su-note">All fields required</p>
+        <p class="su-note">Names and date choice required</p>
         <button type="button" class="su-next" id="suNext2" disabled>Next</button>
       </section>
 
       <section class="su-step" id="suStep3" hidden>
         <h1 tabindex="-1">Lovely! Now let's save your details</h1>
-        <a class="su-google" href="{{ url_for('auth.google_login', next=page_bootstrap.nextUrl) }}">
+        <a class="su-google" id="suGoogleBtn" href="{{ url_for('auth.google_login', next=page_bootstrap.nextUrl) }}">
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
             <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
             <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
@@ -100,7 +111,7 @@
         </form>
       </section>
 
-      <p class="su-login">Already have an account? <a href="{{ url_for('auth.auth_page', mode='login', next=page_bootstrap.nextUrl) }}">Log in</a></p>
+      <p class="su-login" id="suLoginNote">Already have an account? <a href="{{ url_for('auth.auth_page', mode='login', next=page_bootstrap.nextUrl) }}">Log in</a></p>
     </div>
   </section>
 </div>

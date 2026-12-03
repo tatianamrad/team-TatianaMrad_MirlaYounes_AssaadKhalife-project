@@ -596,6 +596,66 @@ def test_gemini_interactions_api_upgrade_and_deprecated_model_remap(client, monk
     assert captured["json"]["generation_config"]["thinking_level"] == "minimal"
 
 
+def test_first_time_google_oauth_redirects_to_onboarding_without_fake_defaults(app_instance, monkeypatch):
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "test-google-client-id")
+    monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "test-google-client-secret")
+
+    class FakeGoogleClient:
+        @staticmethod
+        def authorize_access_token():
+            return {
+                "userinfo": {
+                    "sub": "google-sub-999",
+                    "email": "newgoogleuser@example.com",
+                    "email_verified": True,
+                    "name": "gin446",
+                }
+            }
+
+    monkeypatch.setattr("helpers.oauth.google", FakeGoogleClient, raising=False)
+    c = app_instance.test_client()
+
+    # 1. Brand-new Google user lands on /onboarding (NOT /dashboard with hardcoded Byblos / 2027-08-28 / 35000)
+    cb = c.get("/auth/google/callback")
+    assert cb.status_code == 302
+    assert "/onboarding" in cb.headers["Location"]
+
+    with app_instance.app_context():
+        u = User.query.filter_by(email="newgoogleuser@example.com").first()
+        assert u is not None
+        assert u.wedding.wedding_date == "TBD"
+        assert u.wedding.city == "All of Lebanon"
+        assert float(u.wedding.budget_total_usd) == 0.0
+
+    # 2. User completes /onboarding -> POST /wedding/update saves real choices
+    onboard_resp = c.get("/onboarding")
+    assert onboard_resp.status_code == 200
+    csrf = _extract_csrf(c, "/onboarding")
+    upd = c.post(
+        "/wedding/update",
+        json={
+            "couple_names": "Tatiana & Rami",
+            "wedding_date": "2027-09-18",
+            "city": "Batroun",
+            "budget_total": 45000,
+            "currency": "USD",
+        },
+        headers={"X-CSRFToken": csrf},
+    )
+    assert upd.status_code == 200
+    couple = upd.get_json()["couple"]
+    assert couple["couple"] == "Tatiana & Rami"
+    assert couple["date"] == "2027-09-18"
+    assert couple["city"] == "Batroun"
+    assert couple["budgetUsd"] == 45000.0
+
+    # 3. Returning Google sign-in skips /onboarding and goes directly to /dashboard
+    c2 = app_instance.test_client()
+    cb_returning = c2.get("/auth/google/callback")
+    assert cb_returning.status_code == 302
+    assert cb_returning.headers["Location"].endswith("/dashboard")
+
+
 # ---------- 5. Static AGENTS.md HTML / CSS / JS Compliance ----------
 
 def test_static_agents_md_frontend_compliance():
