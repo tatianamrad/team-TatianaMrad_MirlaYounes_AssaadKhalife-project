@@ -25,6 +25,7 @@ from sqlalchemy import inspect, text
 
 from blueprints import ALL_BLUEPRINTS
 from helpers import (
+    get_color_scheme_pref,
     get_csrf_token,
     get_currency_prefs,
     init_oauth,
@@ -165,6 +166,7 @@ def create_app(test_config=None):
             "csrf_token": get_csrf_token(),
             "active_currency": curr,
             "active_lbp_rate": rate,
+            "color_scheme_meta": get_color_scheme_pref(),
         }
 
     @flask_app.errorhandler(403)

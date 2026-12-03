@@ -159,11 +159,14 @@ def establish_authenticated_session(user, currency=None):
     before binding user_id and generating a fresh CSRF token.
     """
     curr, rate = get_currency_prefs()
+    scheme = get_color_scheme_pref()
     session.clear()
     session.permanent = True
     session["user_id"] = user.id
     session["currency"] = currency if currency in ("USD", "LBP") else curr
     session["lbp_rate"] = rate
+    if scheme in ("light", "dark"):
+        session["color_scheme"] = scheme
     session["_csrf_token"] = secrets.token_urlsafe(32)
     g.user = user
 
@@ -273,6 +276,11 @@ def commit_or_rollback():
 def generate_rsvp_token():
     alphabet = "abcdefghjkmnpqrstuvwxyz23456789"
     return "".join(secrets.choice(alphabet) for _ in range(14))
+
+
+def get_color_scheme_pref():
+    val = str(session.get("color_scheme") or "").strip().lower()
+    return val if val in ("light", "dark") else "light dark"
 
 
 def get_currency_prefs():

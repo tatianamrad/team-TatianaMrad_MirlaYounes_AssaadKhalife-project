@@ -524,6 +524,33 @@ def test_xss_escaping_and_semantic_html_landmarks(app_instance):
     assert "&lt;script&gt;alert(9)&lt;/script&gt;" in rsvp_post_html
 
 
+def test_server_rendered_color_scheme_prevents_fouc_across_pages(client):
+    csrf = _extract_csrf(client, "/")
+    # Default before toggling is "light dark"
+    assert '<meta name="color-scheme" content="light dark">' in client.get("/").get_data(as_text=True)
+
+    # Pinning "light" persists in Flask session and renders directly in <head> before CSS/JS
+    pin_resp = client.post("/preferences/theme", json={"scheme": "light"}, headers={"X-CSRFToken": csrf})
+    assert pin_resp.status_code == 200
+    assert pin_resp.get_json()["colorScheme"] == "light"
+
+    for path in ("/", "/map", "/venues", "/auth"):
+        html = client.get(path).get_data(as_text=True)
+        assert '<meta name="color-scheme" content="light">' in html
+
+    # Preserved across login and logout
+    new_csrf = _signup_and_get_csrf(client, "lightmode@example.com")
+    assert '<meta name="color-scheme" content="light">' in client.get("/dashboard").get_data(as_text=True)
+    out = client.post("/logout", json={"next": "/"}, headers={"X-CSRFToken": new_csrf})
+    assert out.status_code == 200
+    assert '<meta name="color-scheme" content="light">' in client.get("/").get_data(as_text=True)
+
+    # Clearing preference restores "light dark"
+    reset_csrf = _extract_csrf(client, "/")
+    assert client.post("/preferences/theme", json={"scheme": ""}, headers={"X-CSRFToken": reset_csrf}).status_code == 200
+    assert '<meta name="color-scheme" content="light dark">' in client.get("/").get_data(as_text=True)
+
+
 # ---------- 5. Static AGENTS.md HTML / CSS / JS Compliance ----------
 
 def test_static_agents_md_frontend_compliance():

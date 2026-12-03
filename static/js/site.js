@@ -6,6 +6,10 @@
 (() => {
   const STORAGE_KEY = "color-scheme";
   const schemeMeta = document.querySelector('meta[name="color-scheme"]');
+  const serverInitialScheme =
+    schemeMeta && (schemeMeta.content === "light" || schemeMeta.content === "dark")
+      ? schemeMeta.content
+      : null;
 
   function readStoredScheme() {
     try {
@@ -16,11 +20,50 @@
     }
   }
 
+  function writeStoredScheme(next) {
+    try {
+      if (next === "light" || next === "dark") {
+        localStorage.setItem(STORAGE_KEY, next);
+      } else {
+        localStorage.removeItem(STORAGE_KEY);
+      }
+    } catch (_err) {
+      // Ignore storage errors when blocked by browser privacy settings
+    }
+  }
+
   function applyScheme(stored) {
     if (!schemeMeta) {
       return;
     }
     schemeMeta.content = stored || "light dark";
+  }
+
+  async function syncServerScheme(stored) {
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrf = csrfMeta ? csrfMeta.getAttribute("content") || "" : "";
+    if (!csrf) {
+      return;
+    }
+    try {
+      const response = await fetch("/preferences/theme", {
+        method: "POST",
+        credentials: "same-origin",
+        keepalive: true,
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest",
+          "X-CSRFToken": csrf
+        },
+        body: JSON.stringify({ scheme: stored || "" })
+      });
+      if (!response.ok) {
+        return;
+      }
+    } catch (_err) {
+      // Non-fatal: client-side meta tag still applies immediately
+    }
   }
 
   function getSystemScheme() {
@@ -37,7 +80,18 @@
     return stored || getSystemScheme();
   }
 
-  applyScheme(readStoredScheme());
+  const initialStored = readStoredScheme();
+  if (initialStored) {
+    applyScheme(initialStored);
+    if (initialStored !== serverInitialScheme) {
+      syncServerScheme(initialStored);
+    }
+  } else if (serverInitialScheme) {
+    writeStoredScheme(serverInitialScheme);
+    applyScheme(serverInitialScheme);
+  } else {
+    applyScheme(null);
+  }
 
   window.addEventListener("storage", e => {
     if (e.key === STORAGE_KEY) {
@@ -51,16 +105,10 @@
     themeToggle.addEventListener("click", () => {
       const target = getRenderedScheme() === "dark" ? "light" : "dark";
       const systemScheme = getSystemScheme();
-      try {
-        if (target === systemScheme) {
-          localStorage.removeItem(STORAGE_KEY);
-        } else {
-          localStorage.setItem(STORAGE_KEY, target);
-        }
-      } catch (_err) {
-        // Still apply the chosen scheme in-page if storage is unavailable
-      }
-      applyScheme(target === systemScheme ? null : target);
+      const nextStored = target === systemScheme ? null : target;
+      writeStoredScheme(nextStored);
+      applyScheme(nextStored);
+      syncServerScheme(nextStored);
     });
   }
 

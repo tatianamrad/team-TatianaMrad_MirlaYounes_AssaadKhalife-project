@@ -13,6 +13,7 @@ from helpers import (
     commit_or_rollback,
     establish_authenticated_session,
     generate_rsvp_token,
+    get_color_scheme_pref,
     get_csrf_token,
     get_currency_prefs,
     get_current_user,
@@ -347,14 +348,29 @@ def google_callback():
 def logout():
     verify_csrf()
     curr, rate = get_currency_prefs()
+    scheme = get_color_scheme_pref()
     payload = request.get_json(silent=True) if request.is_json else request.form
     dest = _safe_internal_next((payload or {}).get("next", ""), default="/")
     session.clear()
     session["currency"] = curr
     session["lbp_rate"] = rate
+    if scheme in ("light", "dark"):
+        session["color_scheme"] = scheme
     if wants_json():
         return jsonify({"ok": True, "redirectUrl": dest, "csrfToken": get_csrf_token()})
     return redirect(dest)
+
+
+@auth_bp.route("/preferences/theme", methods=["POST"])
+def update_theme_preference():
+    verify_csrf()
+    data = request.get_json(silent=True) or request.form
+    raw = str(data.get("scheme", "")).strip().lower()
+    if raw in ("light", "dark"):
+        session["color_scheme"] = raw
+    else:
+        session.pop("color_scheme", None)
+    return jsonify({"ok": True, "colorScheme": get_color_scheme_pref()})
 
 
 @auth_bp.route("/preferences/currency", methods=["POST"])
