@@ -47,11 +47,7 @@
     </search>
 
     <div class="lx-hero-actions">
-      {% if signed_in %}
-        <a href="{{ url_for('planning.couple_dashboard') }}" class="lx-btn lx-btn-rose">Open my dashboard</a>
-      {% else %}
-        <a href="{{ url_for('auth.auth_page', mode='register') }}" class="lx-btn lx-btn-rose">Start planning — it's free</a>
-      {% endif %}
+      <a href="{{ url_for('planning.couple_dashboard') }}" class="lx-btn lx-btn-rose">Start planning</a>
       <a href="{{ url_for('public.venues_map') }}" class="lx-link-light">View venues on the map</a>
     </div>
   </div>
@@ -88,7 +84,7 @@
   <header class="lx-section-head">
     <p class="lx-eyebrow">Plan in one place</p>
     <h2 id="toolsTitle">Your planning tools</h2>
-    {% if not signed_in %}<p>Create a free account (email or Google) to use these.</p>{% endif %}
+    <p>Keep your venue shortlist, guest RSVPs, deposits, and vendor threads organized in one workspace.</p>
   </header>
 
   <div class="lx-tools">
@@ -102,10 +98,10 @@
     ] %}
     {% for title, text, tab in tools %}
       {% set target = '/dashboard' ~ ('?tab=' ~ tab if tab else '') %}
-      <a class="lx-tool" href="{{ target if signed_in else url_for('auth.auth_page', mode='register', next=target) }}">
+      <a class="lx-tool" href="{{ target }}">
         <span class="lx-tool-title">{{ title }}</span>
         <span class="lx-tool-text">{{ text }}</span>
-        <span class="lx-tool-cta">{{ 'Open' if signed_in else 'Sign up to use' }} &rarr;</span>
+        <span class="lx-tool-cta">Open &rarr;</span>
       </a>
     {% endfor %}
   </div>
@@ -121,9 +117,7 @@
     <li><span class="lx-step-num">II</span><strong>Reserve</strong><span>Check the availability calendar, request a date and send vendor requests.</span></li>
     <li><span class="lx-step-num">III</span><strong>Celebrate</strong><span>Invite guests with your RSVP link and keep your budget on track.</span></li>
   </ol>
-  {% if not signed_in %}
-  <p class="lx-center"><a href="{{ url_for('auth.auth_page', mode='register') }}" class="lx-btn lx-btn-rose">Create your free account</a></p>
-  {% endif %}
+  <p class="lx-center"><a href="{{ url_for('planning.couple_dashboard') }}" class="lx-btn lx-btn-rose">Open Planning Dashboard</a></p>
 </section>
 {% endblock %}
 

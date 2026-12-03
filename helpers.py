@@ -196,7 +196,8 @@ def login_required(view):
             session.pop("user_id", None)
             if wants_json():
                 return jsonify({"ok": False, "error": "Please sign in to continue."}), 401
-            return redirect(url_for("auth.auth_page", next=request.path))
+            next_target = request.full_path.rstrip("?")
+            return redirect(url_for("auth.auth_page", next=next_target))
         return view(*args, **kwargs)
     return wrapped
 

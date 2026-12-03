@@ -103,6 +103,10 @@ def test_public_pages_include_disclaimer_single_main_and_csp(client, path):
     assert "<footer" in html
     assert len(re.findall(r"<main\b", html)) == 1
     assert 'name="csrf-token"' in html
+    assert "&#128274;" not in html
+    assert "🔒" not in html
+    assert "Sign up to use" not in html
+    assert "free account" not in html.lower()
     csp = resp.headers.get("Content-Security-Policy", "")
     assert "script-src 'self'" in csp
     assert resp.headers.get("X-Content-Type-Options") == "nosniff"

@@ -83,14 +83,12 @@
         {% endblock %}
       </ul>
 
-      <p class="lx-drawer-label">Plan your wedding {% if not signed_in %}<span class="lx-lock-note">· free account</span>{% endif %}</p>
+      <p class="lx-drawer-label">Plan your wedding</p>
       <ul class="lx-drawer-list">
         {% for label, tab in [('Planning dashboard', ''), ('Venue shortlist', 'shortlist'), ('Guest list & RSVP', 'guests'), ('Budget (USD / LBP)', 'budget'), ('Venue & vendor bookings', 'bookings')] %}
           {% set target = '/dashboard' ~ ('?tab=' ~ tab if tab else '') %}
           <li>
-            <a href="{{ target if signed_in else url_for('auth.auth_page', mode='register', next=target) }}">
-              {{ label }}{% if not signed_in %} <span class="lx-lock" aria-label="Sign up needed">&#128274;</span>{% endif %}
-            </a>
+            <a href="{{ target }}">{{ label }}</a>
           </li>
         {% endfor %}
       </ul>
