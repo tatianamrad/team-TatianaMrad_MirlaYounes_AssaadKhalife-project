@@ -27,6 +27,11 @@ from models import (
 )
 
 DAILY_AI_LIMIT = 15
+MAX_GUESTS_PER_WEDDING = 500
+
+
+def get_max_guests_per_wedding():
+    return int(current_app.config.get("MAX_GUESTS_PER_WEDDING", MAX_GUESTS_PER_WEDDING))
 
 oauth = OAuth()
 limiter = Limiter(

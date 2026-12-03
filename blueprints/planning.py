@@ -14,6 +14,7 @@ from helpers import (
     get_csrf_token,
     get_currency_prefs,
     get_current_user,
+    get_max_guests_per_wedding,
     get_stored_geoapify_key,
     limiter,
     login_required,
@@ -154,6 +155,16 @@ def guest_rsvp(token):
             ctx["error"] = err_msg
         else:
             guest = Guest.query.filter_by(wedding_id=w.id, phone=phone).first()
+            max_guests = get_max_guests_per_wedding()
+            if not guest and Guest.query.filter_by(wedding_id=w.id).count() >= max_guests:
+                err_msg = (
+                    f"This wedding guest list has reached its maximum capacity ({max_guests} households). "
+                    "Please contact the couple directly."
+                )
+                if wants_json():
+                    return _err(err_msg, 403, guestCapReached=True)
+                ctx["error"] = err_msg
+                return render_template("rsvp.html", **ctx), 403
             if not guest:
                 guest = Guest(wedding_id=w.id, phone=phone, name=name)
                 db.session.add(guest)
@@ -352,6 +363,9 @@ def guests_add():
         status = "pending"
 
     existing = Guest.query.filter_by(wedding_id=user.wedding.id, phone=phone).first()
+    max_guests = get_max_guests_per_wedding()
+    if not existing and Guest.query.filter_by(wedding_id=user.wedding.id).count() >= max_guests:
+        return _err(f"Your guest list has reached the maximum of {max_guests} households.", 400)
     if existing:
         existing.name = name
         existing.rsvp_status = status
