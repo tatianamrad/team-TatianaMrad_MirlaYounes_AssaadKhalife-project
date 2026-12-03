@@ -1,24 +1,52 @@
 """
 gemini_client.py -- Context-aware Google Gemini Wedding Concierge for 3a2belkon.
 
-Gives Gemini BOTH:
-  1. The live website URL (e.g. https://<your-app>.onrender.com/ and /map, with
-     Gemini's url_context tool enabled on public HTTPS deployments), AND
-  2. A live, privacy-safe snapshot of the website's PostgreSQL venue/vendor
-     catalog, availability dates, and non-PII couple summary so the assistant can
-     truly answer questions about 3a2belkon's venues, prices, contracts, and pages
-     both locally (127.0.0.1) and on Render—without ever sending guest names or phones.
+Calls the official Gemini Interactions API (/v1beta/interactions) with:
+  - Free-tier eligible `gemini-4-hydrogen` (with automatic `gemini-3.5-flash-lite`
+    rate-limit fallback and automatic remapping of retired `gemini-2.5-*` /
+    `gemini-2.0-*` / `gemini-1.5-*` model strings),
+  - `store=False` and `thinking_level="minimal"` for privacy and low latency,
+  - A live, PII-free snapshot of 3a2belkon's PostgreSQL venue/vendor catalog,
+    open/booked dates, and couple summary (never guest names or phone numbers).
 """
+import logging
 import os
 import re
 import requests
+
+logger = logging.getLogger(__name__)
 
 # A run of digits that may be split by spaces, dots, dashes or brackets
 # (e.g. "03 123 456", "+961 3-123-456", "(01) 234567").
 _DIGIT_RUN_RE = re.compile(r"\+?\d[\d\s.()\-]{4,20}\d")
 _ISO_DATE_RE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
-TIMEOUT = 10
+_DEPRECATED_MODEL_PREFIXES = ("gemini-2.5", "gemini-2.0", "gemini-1.5")
+
+DEFAULT_MODEL = "gemini-4-hydrogen"
+FALLBACK_MODEL = "gemini-3.5-flash-lite"
+INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
+API_REVISION = "2026-05-20"
+TIMEOUT = 15
 OFFLINE_PREFIX = "(AI assistant unavailable right now, here is a built-in tip) "
+
+
+def resolve_gemini_model(raw_model=None):
+    """Return a current supported Gemini model, remapping retired 1.5/2.0/2.5 IDs to gemini-4-hydrogen."""
+    candidate = str(raw_model if raw_model is not None else os.environ.get("GEMINI_MODEL", "")).strip().strip('"').strip("'")
+    if candidate.startswith("models/"):
+        candidate = candidate[len("models/"):]
+    if not candidate:
+        return DEFAULT_MODEL
+    if any(candidate.lower().startswith(prefix) for prefix in _DEPRECATED_MODEL_PREFIXES):
+        logger.info("Remapping deprecated GEMINI_MODEL=%s to %s", candidate, DEFAULT_MODEL)
+        return DEFAULT_MODEL
+    return candidate
+
+
+def resolve_gemini_api_key():
+    """Read GEMINI_API_KEY (or GOOGLE_API_KEY) from environment, stripping accidental quotes."""
+    raw = os.environ.get("GEMINI_API_KEY", "").strip() or os.environ.get("GOOGLE_API_KEY", "").strip()
+    return raw.strip('"').strip("'")
 
 
 def contains_phone_pii(prompt_text):
@@ -86,36 +114,59 @@ def build_site_context_block(site_url, venues_data, providers_data, couple_summa
     )
 
 
-def _call_gemini_http(api_key, model, system_instruction, prompt, use_url_context=False):
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-    body = {
-        "system_instruction": {"parts": [{"text": system_instruction}]},
-        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-        "generationConfig": {"maxOutputTokens": 260, "temperature": 0.4},
-    }
-    if use_url_context:
-        body["tools"] = [{"url_context": {}}]
-
-    resp = requests.post(url, params={"key": api_key}, json=body, timeout=TIMEOUT)
-    if resp.status_code != 200:
+def _extract_interaction_text(payload):
+    """Extract concatenated text from `model_output` steps of an Interaction response."""
+    if not isinstance(payload, dict):
         return None
-    candidates = (resp.json() or {}).get("candidates") or []
-    if not candidates:
-        return None
-    parts = (candidates[0].get("content") or {}).get("parts") or []
-    text = "".join(p.get("text", "") for p in parts).strip()
+    direct = payload.get("output_text")
+    if isinstance(direct, str) and direct.strip():
+        return direct.strip()
+    chunks = []
+    for step in payload.get("steps") or []:
+        if isinstance(step, dict) and step.get("type") == "model_output":
+            for block in step.get("content") or []:
+                if isinstance(block, dict) and block.get("type") == "text" and block.get("text"):
+                    chunks.append(str(block["text"]))
+    text = "".join(chunks).strip()
     return text or None
+
+
+def _call_gemini_interaction(api_key, model, system_instruction, prompt):
+    headers = {
+        "x-goog-api-key": api_key,
+        "Content-Type": "application/json",
+        "Api-Revision": API_REVISION,
+    }
+    body = {
+        "model": model,
+        "system_instruction": system_instruction,
+        "input": prompt,
+        "store": False,
+        "generation_config": {
+            "thinking_level": "minimal",
+            "max_output_tokens": 500,
+        },
+    }
+    resp = requests.post(INTERACTIONS_URL, headers=headers, json=body, timeout=TIMEOUT)
+    if resp.status_code != 200:
+        logger.warning("Gemini Interactions API returned HTTP %s for model=%s", resp.status_code, model)
+        return None, resp.status_code
+    try:
+        payload = resp.json()
+    except ValueError:
+        return None, 502
+    return _extract_interaction_text(payload), 200
 
 
 def ask_wedding_concierge(prompt_text, site_url, venues_data, providers_data, couple_summary, lbp_rate):
     """
-    Answer a couple's wedding planning question using live 3a2belkon site URL +
-    PostgreSQL catalog context. Never transmits guest names or phone numbers.
+    Answer a couple's wedding planning question using live 3a2belkon PostgreSQL
+    catalog context via the Gemini Interactions API. Never transmits guest PII.
     """
     prompt = str(prompt_text or "").strip()[:300]
     clean_url = (os.environ.get("PUBLIC_SITE_URL", "").strip() or str(site_url or "").strip()).rstrip("/")
-    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+    api_key = resolve_gemini_api_key()
+    primary_model = resolve_gemini_model()
 
     site_context = build_site_context_block(
         site_url=clean_url,
@@ -130,31 +181,34 @@ def ask_wedding_concierge(prompt_text, site_url, venues_data, providers_data, co
             f"You are 3a2belkon AI, the official concierge for the Lebanese wedding planning "
             f"website at {clean_url}/ (full-view map at {clean_url}/map, login/register at "
             f"{clean_url}/auth, and couple dashboard at {clean_url}/dashboard). "
-            "Use the live 3a2belkon website data below (and url_context when reachable) to give "
-            "specific, accurate recommendations referencing actual venues, contracted vendors "
-            "(Traiteur, Photographer, Zaffe), open dates, Raaboun (رعبون) deposit stages, "
-            "prices in both USD ($) and LBP (ل.ل.), and exact site paths (/map, /dashboard, /rsvp/<token>). "
-            "All providers are contacted exclusively inside 3a2belkon by logged-in couples (/dashboard?tab=messages). "
-            "Keep answers under 110 words and never ask for or output personal guest phone numbers.\n\n"
+            "Use the live 3a2belkon website data below to give specific, accurate recommendations "
+            "referencing actual venues, contracted vendors (Traiteur, Photographer, Zaffe), open dates, "
+            "Raaboun (رعبون) deposit stages, prices in both USD ($) and LBP (ل.ل.), and exact site paths "
+            "(/map, /dashboard, /rsvp/<token>). All providers are contacted inside 3a2belkon by logged-in "
+            "couples (/dashboard?tab=messages). Keep answers under 110 words and never ask for or output "
+            "personal guest phone numbers.\n\n"
             f"{site_context}"
         )
-        try:
-            # Enable Gemini's native url_context tool when running on a public HTTPS URL (e.g. Render)
-            if clean_url.startswith("https://"):
-                ans = _call_gemini_http(api_key, model, system_instruction, prompt, use_url_context=True)
+        models_to_try = [primary_model]
+        if FALLBACK_MODEL != primary_model:
+            models_to_try.append(FALLBACK_MODEL)
+        for model_name in models_to_try:
+            try:
+                ans, status = _call_gemini_interaction(api_key, model_name, system_instruction, prompt)
                 if ans:
                     return ans
-            ans = _call_gemini_http(api_key, model, system_instruction, prompt, use_url_context=False)
-            if ans:
-                return ans
-        except requests.RequestException:
-            pass
+                if status not in (404, 429, 500, 502, 503, 504):
+                    break
+            except requests.RequestException as exc:
+                logger.warning("Gemini API request failed for model=%s (%s)", model_name, type(exc).__name__)
+    elif not api_key:
+        logger.warning("GEMINI_API_KEY is not configured; returning built-in offline concierge tip.")
 
     # Gemini not configured or unreachable: answer from built-in tips, clearly labelled
-    return OFFLINE_PREFIX + _offline_answer(prompt, clean_url, venues_data, couple_summary, lbp_rate)
+    return OFFLINE_PREFIX + _offline_answer(prompt, clean_url, venues_data, providers_data, couple_summary, lbp_rate)
 
 
-def _offline_answer(prompt, clean_url, venues_data, couple_summary, lbp_rate):
+def _offline_answer(prompt, clean_url, venues_data, providers_data, couple_summary, lbp_rate):
     """Built-in answers used when Gemini is unavailable (runs on the server only)."""
     lower = prompt.lower()
     for v in (venues_data or []):
@@ -171,13 +225,40 @@ def _offline_answer(prompt, clean_url, venues_data, couple_summary, lbp_rate):
             "Raaboun (رعبون) deposit upon signing to lock your Saturday date, a second "
             "installment 3 weeks prior with your final headcount, and final settlement on wedding week."
         )
-    if "lbp" in lower or "usd" in lower or "currency" in lower:
+    if "traiteur" in lower or "cater" in lower or "food" in lower or "menu" in lower:
+        traiteurs = [p["name"] for p in (providers_data or []) if p.get("cat") == "traiteur"][:3]
+        names = ", ".join(traiteurs) or "our approved Lebanese traiteurs"
+        return (
+            f"Approved traiteurs on 3a2belkon include {names}. Filter `/map` or `/venues` by your "
+            "preferred traiteur to see only estates where they are on the approved vendor list (*liste agréée*)."
+        )
+    if "photo" in lower or "film" in lower or "video" in lower:
+        photos = [p["name"] for p in (providers_data or []) if p.get("cat") == "photographer"][:3]
+        names = ", ".join(photos) or "our contracted photo & film teams"
+        return (
+            f"Contracted photo & film studios on 3a2belkon include {names}. Book 9–12 months ahead "
+            "for peak Lebanese summer Saturdays and message studios directly in `/dashboard?tab=messages`."
+        )
+    if "zaffe" in lower or "dabke" in lower or "music" in lower or "entrance" in lower:
+        zaffes = [p["name"] for p in (providers_data or []) if p.get("cat") == "zaffe"][:3]
+        names = ", ".join(zaffes) or "our Zaffe & Dabke troupes"
+        return (
+            f"Approved Zaffe & Dabke troupes on 3a2belkon include {names}. Confirm sound curfews "
+            "and fireworks rules with your shortlisted estate before locking your Zaffe package."
+        )
+    if "timeline" in lower or "when" in lower or "start" in lower or "checklist" in lower or "month" in lower:
+        return (
+            "Lebanese wedding timeline: 12+ months out lock your estate & contracted Traiteur; "
+            "9 months out book Photographer & Zaffe; 3 months out send your `/rsvp/<token>` link; "
+            "3 weeks out finalize seating & dietary headcounts."
+        )
+    if "lbp" in lower or "usd" in lower or "currency" in lower or "budget" in lower or "cost" in lower:
         return (
             f"Most Lebanese estates quote base packages in USD ($), while Valet, Zaffe tips, "
             f"municipal permits, and smaller supplier items are often settled in Lebanese Pounds "
             f"(LBP ل.ل. — currently 1 USD = {int(lbp_rate):,} LBP on {clean_url}/)."
         )
-    if "whatsapp" in lower or "rsvp" in lower or "link" in lower:
+    if "whatsapp" in lower or "rsvp" in lower or "link" in lower or "guest" in lower:
         return (
             f'Shareable WhatsApp note for {couple_summary["couple"]}: "Mabrouk! Join us on '
             f'{couple_summary["date"]} in {couple_summary["city"]}. Kindly confirm attendance & '

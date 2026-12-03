@@ -551,6 +551,51 @@ def test_server_rendered_color_scheme_prevents_fouc_across_pages(client):
     assert '<meta name="color-scheme" content="light dark">' in client.get("/").get_data(as_text=True)
 
 
+def test_gemini_interactions_api_upgrade_and_deprecated_model_remap(client, monkeypatch):
+    captured = {}
+
+    class FakeResp:
+        status_code = 200
+
+        @staticmethod
+        def json():
+            return {
+                "id": "inter_123",
+                "status": "completed",
+                "steps": [
+                    {"type": "thought", "signature": "sig"},
+                    {
+                        "type": "model_output",
+                        "content": [{"type": "text", "text": "Book your Byblos seaside estate 12 months ahead with a 30% Raaboun."}],
+                    },
+                ],
+            }
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        captured["url"] = url
+        captured["headers"] = headers
+        captured["json"] = json
+        captured["timeout"] = timeout
+        return FakeResp()
+
+    monkeypatch.setenv("GEMINI_API_KEY", '"test-gemini-key"')
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-2.5-flash")
+    monkeypatch.setattr("gemini_client.requests.post", fake_post)
+
+    csrf = _signup_and_get_csrf(client, "livegemini@example.com")
+    resp = client.post("/chat", json={"prompt": "When should we book Byblos?"}, headers={"X-CSRFToken": csrf})
+    assert resp.status_code == 200
+    body = resp.get_json()
+    assert body["ok"] is True
+    assert "AI assistant unavailable" not in body["reply"]
+    assert "30% Raaboun" in body["reply"]
+    assert captured["url"] == "https://generativelanguage.googleapis.com/v1beta/interactions"
+    assert captured["headers"]["x-goog-api-key"] == "test-gemini-key"
+    assert captured["json"]["model"] == "gemini-4-hydrogen"
+    assert captured["json"]["store"] is False
+    assert captured["json"]["generation_config"]["thinking_level"] == "minimal"
+
+
 # ---------- 5. Static AGENTS.md HTML / CSS / JS Compliance ----------
 
 def test_static_agents_md_frontend_compliance():
