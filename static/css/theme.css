@@ -84,6 +84,9 @@
   /* Theme-adaptive component tokens */
   --pattern-opacity: 0.85;
   --pattern-blend:   multiply;
+  --lily-bg:         var(--lx-ivory);
+  --lily-mix:        normal;
+  --lily-filter:     none;
   --footer-bg:       var(--lx-cocoa);
   --footer-ink:      var(--lx-blush);
   --btn-dark-bg:     var(--lx-ink);
@@ -113,8 +116,12 @@
   color-scheme: light;
 }
 
+html {
+  background-color: var(--lx-ivory);
+}
+
 body {
-  background: var(--lx-ivory);
+  background: transparent;
   color: var(--lx-ink);
   font-family: var(--lx-sans);
 }
@@ -122,19 +129,21 @@ body {
 /* Lily corners behind the WHOLE page (static/img/lily-corners.png).
    A layer fixed to the screen, so while you scroll the lilies stay softly in the
    top-left and bottom-right corners and the content slides over them.
-   The picture has a white background; "multiply" blends that white into the
-   ivory page colour, so only the flowers show. */
+   In light mode, multiply blends the white image ground into ivory; in dark mode,
+   invert + warm sepia + screen turns the ink lines into soft champagne-blush lilies. */
 body::before {
   content: "";
   position: fixed;
   inset: 0;
   z-index: -1;
-  background-color: var(--lx-ivory);
+  background-color: var(--lily-bg);
   background-image: url("../img/lily-corners.png");
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
   background-blend-mode: var(--pattern-blend);
+  mix-blend-mode: var(--lily-mix);
+  filter: var(--lily-filter);
   opacity: var(--pattern-opacity);
   pointer-events: none;   /* never blocks clicks */
 }
@@ -546,7 +555,11 @@ textarea {
   border-color: var(--field-border);
 }
 select {
+  appearance: none;
+  -webkit-appearance: none;
   background-image: var(--select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 1.1rem center;
 }
 .lx-search-field select {
   min-height: 34px;
@@ -937,8 +950,11 @@ span.lx-img-traiteur, span.lx-img-photographer, span.lx-img-zaffe {
     --booked-ink:      #F8B0B7;
     --open-bg:         #1F3526;
     --open-ink:        #ACE4BA;
-    --pattern-opacity: 0.08;
-    --pattern-blend:   soft-light;
+    --pattern-opacity: 0.58;
+    --pattern-blend:   normal;
+    --lily-bg:         #FFFFFF;
+    --lily-mix:        screen;
+    --lily-filter:     grayscale(1) invert(1) sepia(0.55) saturate(1.15) hue-rotate(-10deg);
     --footer-bg:       #221717;
     --footer-ink:      #F6ECE9;
     --btn-dark-bg:     #3A2A29;
@@ -1004,8 +1020,11 @@ span.lx-img-traiteur, span.lx-img-photographer, span.lx-img-zaffe {
   --booked-ink:      #F8B0B7;
   --open-bg:         #1F3526;
   --open-ink:        #ACE4BA;
-  --pattern-opacity: 0.08;
-  --pattern-blend:   soft-light;
+  --pattern-opacity: 0.58;
+  --pattern-blend:   normal;
+  --lily-bg:         #FFFFFF;
+  --lily-mix:        screen;
+  --lily-filter:     grayscale(1) invert(1) sepia(0.55) saturate(1.15) hue-rotate(-10deg);
   --footer-bg:       #221717;
   --footer-ink:      #F6ECE9;
   --btn-dark-bg:     #3A2A29;
