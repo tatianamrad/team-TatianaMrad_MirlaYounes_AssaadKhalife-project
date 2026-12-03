@@ -594,6 +594,28 @@ def test_gemini_interactions_api_upgrade_and_deprecated_model_remap(client, monk
     assert captured["json"]["model"] == "gemini-4-hydrogen"
     assert captured["json"]["store"] is False
     assert captured["json"]["generation_config"]["thinking_level"] == "minimal"
+    assert "[Venues Map](/map)" in captured["json"]["system_instruction"]
+    assert "Never output raw http/https URLs" in captured["json"]["system_instruction"]
+
+
+def test_offline_concierge_uses_clickable_markdown_words_without_raw_urls(client, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    csrf = _signup_and_get_csrf(client, "clickablewords@example.com")
+
+    for prompt_text, expected_link in (
+        ("Tell me about Byblos venues", "[/map?venue="),
+        ("Recommend a wedding photographer", "[Vendor Messages](/dashboard?tab=messages)"),
+        ("Write a WhatsApp RSVP message", "[Guest RSVP Page](/rsvp/"),
+        ("Give me general planning ideas", "[Venues Map](/map)"),
+    ):
+        resp = client.post("/chat", json={"prompt": prompt_text}, headers={"X-CSRFToken": csrf})
+        assert resp.status_code == 200
+        reply = resp.get_json()["reply"]
+        assert "http://" not in reply and "https://" not in reply
+        if expected_link.startswith("[/"):
+            assert "](/map?venue=" in reply
+        else:
+            assert expected_link in reply
 
 
 def test_first_time_google_oauth_redirects_to_onboarding_without_fake_defaults(app_instance, monkeypatch):

@@ -133,10 +133,12 @@ dialog.edit-dialog::backdrop {
 .concierge-top p { font-size: 0.72rem; opacity: 0.88; }
 .concierge-top button { background: none; border: none; color: #fff; cursor: pointer; font-size: 1rem; }
 .chat-log { height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; padding: 12px; background: var(--paper); font-size: 0.84rem; }
-.bubble { padding: 9px 12px; border-radius: 6px; max-width: 88%; background: var(--paper); border: 1px solid var(--line); }
+.bubble { padding: 9px 12px; border-radius: 6px; max-width: 88%; background: var(--paper); border: 1px solid var(--line); overflow-wrap: break-word; }
 .bubble.user { align-self: flex-end; background: var(--cedar); color: #fff; border: none; }
-.bubble.warn { max-width: none; background: #FDF6E7; color: #7C5826; border-color: #EBD5B3; }
+.bubble.warn { max-width: none; background: var(--pill-amber-bg, #FDF6E7); color: var(--pill-amber-ink, #7C5826); border-color: var(--line-strong); }
 .bubble.error { max-width: none; background: var(--booked-bg); color: var(--booked-ink); border-color: #F2C6C2; }
+.bubble a.chat-link:link, .bubble a.chat-link:visited { color: var(--lx-rose); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.bubble a.chat-link:hover, .bubble a.chat-link:active { color: var(--lx-cocoa); text-decoration-thickness: 2px; }
 .concierge-presets, .concierge-drawer form { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--line); background: var(--paper); }
 .concierge-privacy { margin: 0; padding: 7px 12px; border-top: 1px solid var(--line); background: var(--paper-warm); color: var(--ink-soft); font-size: 0.74rem; line-height: 1.4; }
 .concierge-form-row { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
