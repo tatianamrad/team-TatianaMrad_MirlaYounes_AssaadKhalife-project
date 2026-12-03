@@ -1,6 +1,6 @@
 """
-helpers.py -- Shared session, CSRF, OAuth, RBAC, and SQLAlchemy serialization helpers
-for 3a2belkon's modular Flask Blueprints.
+helpers.py -- Shared session, CSRF, OAuth, rate-limiting, RBAC, and SQLAlchemy
+serialization helpers for 3a2belkon's modular Flask Blueprints.
 """
 from datetime import date
 from functools import wraps
@@ -12,11 +12,13 @@ import secrets
 
 from authlib.integrations.flask_client import OAuth
 from dotenv import dotenv_values
-from flask import abort, current_app, flash, jsonify, redirect, request, session, url_for
+from flask import abort, current_app, flash, g, jsonify, redirect, request, session, url_for
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 from sqlalchemy import func, or_
+from sqlalchemy.exc import SQLAlchemyError
 
 from models import (
-    AppSetting,
     ServiceProvider,
     User,
     VenueCatalog,
@@ -27,6 +29,11 @@ from models import (
 DAILY_AI_LIMIT = 15
 
 oauth = OAuth()
+limiter = Limiter(
+    key_func=get_remote_address,
+    storage_uri=os.environ.get("RATELIMIT_STORAGE_URI", "memory://"),
+    default_limits=["300 per minute"],
+)
 _REPO_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -43,10 +50,10 @@ def init_oauth(app):
 
 
 def _discover_client_secret_json():
-    """Auto-detect a Google Cloud Console client_secret*.json file if placed in the project."""
+    """Auto-detect a local gitignored Google Cloud Console client_secret*.json file if present."""
     search_dirs = [_REPO_DIR, os.path.dirname(_REPO_DIR)]
-    for d in search_dirs:
-        for path in sorted(glob.glob(os.path.join(d, "client_secret*.json"))):
+    for directory in search_dirs:
+        for path in sorted(glob.glob(os.path.join(directory, "client_secret*.json"))):
             try:
                 with open(path, "r", encoding="utf-8") as fh:
                     raw = json.load(fh)
@@ -55,17 +62,15 @@ def _discover_client_secret_json():
                 csec = str(block.get("client_secret") or "").strip()
                 if cid and csec:
                     return cid, csec
-            except Exception:
+            except (OSError, ValueError, TypeError):
                 continue
     return "", ""
 
 
 def resolve_google_oauth_credentials():
     """
-    Resolve Google OAuth 2.0 Client ID & Secret dynamically without requiring a server restart:
-      1. Environment variables / live .env file
-      2. Google Cloud Console client_secret*.json file
-      3. Server-side AppSetting rows (google_client_id / google_client_secret)
+    Resolve Google OAuth 2.0 Client ID & Secret strictly from environment / .env
+    (or local gitignored client_secret*.json), never from database tables.
     """
     env_file = os.path.join(_REPO_DIR, ".env")
     dotenv_map = dotenv_values(env_file) if os.path.exists(env_file) else {}
@@ -86,13 +91,6 @@ def resolve_google_oauth_credentials():
         if j_cid and j_csec:
             cid, csec = j_cid, j_csec
 
-    if not (cid and csec):
-        row_id = db.session.get(AppSetting, "google_client_id")
-        row_sec = db.session.get(AppSetting, "google_client_secret")
-        if row_id and row_sec and row_id.value.strip() and row_sec.value.strip():
-            cid = row_id.value.strip()
-            csec = row_sec.value.strip()
-
     return cid, csec
 
 
@@ -110,13 +108,22 @@ def is_google_oauth_configured():
     return False
 
 
-# ---------- Session, RBAC & CSRF Helpers ------------------------------------
+# ---------- Session, RBAC, IDOR & CSRF Helpers -------------------------------
 
 def get_current_user():
+    if hasattr(g, "user"):
+        return g.user
     uid = session.get("user_id")
     if not uid:
         return None
-    return db.session.get(User, int(uid))
+    try:
+        user = db.session.get(User, int(uid))
+    except (TypeError, ValueError):
+        return None
+    if not user or not user.is_active:
+        return None
+    g.user = user
+    return user
 
 
 def get_csrf_token():
@@ -125,6 +132,21 @@ def get_csrf_token():
         token = secrets.token_urlsafe(32)
         session["_csrf_token"] = token
     return token
+
+
+def establish_authenticated_session(user, currency=None):
+    """
+    Prevent session fixation (OWASP A07) by clearing the existing session
+    before binding user_id and generating a fresh CSRF token.
+    """
+    curr, rate = get_currency_prefs()
+    session.clear()
+    session.permanent = True
+    session["user_id"] = user.id
+    session["currency"] = currency if currency in ("USD", "LBP") else curr
+    session["lbp_rate"] = rate
+    session["_csrf_token"] = secrets.token_urlsafe(32)
+    g.user = user
 
 
 def verify_csrf():
@@ -136,7 +158,8 @@ def verify_csrf():
         or ""
     )
     if not expected or not supplied or not hmac.compare_digest(str(expected), str(supplied)):
-        if request.accept_mimetypes.best == "application/json" or request.is_json:
+        current_app.logger.warning("SECURITY 400 CSRF validation failed path=%s ip=%s", request.path, request.remote_addr)
+        if wants_json():
             abort(400, description="Invalid or missing CSRF token.")
         flash("Your session expired. Please try again.")
         abort(400)
@@ -160,7 +183,7 @@ def _safe_internal_next(raw_next, default="/dashboard"):
         return "/profile"
     if val in ("home", "/"):
         return "/"
-    if val.startswith("/") and not val.startswith("//") and "\\" not in val:
+    if val.startswith("/") and not val.startswith("//") and "\\" not in val and not val.startswith("/\\"):
         return val
     return default
 
@@ -169,13 +192,62 @@ def login_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
         user = get_current_user()
-        if not user or not user.wedding:
+        if not user or not user.is_active or not user.wedding:
             session.pop("user_id", None)
             if wants_json():
                 return jsonify({"ok": False, "error": "Please sign in to continue."}), 401
             return redirect(url_for("auth.auth_page", next=request.path))
         return view(*args, **kwargs)
     return wrapped
+
+
+def admin_required(view):
+    @wraps(view)
+    @login_required
+    def wrapped(*args, **kwargs):
+        user = get_current_user()
+        if not user or not user.is_admin:
+            current_app.logger.warning(
+                "SECURITY 403 admin_required denied user_id=%s path=%s",
+                user.id if user else None,
+                request.path,
+            )
+            abort(403, description="Administrator privileges are required.")
+        return view(*args, **kwargs)
+    return wrapped
+
+
+def require_wedding_ownership(model_cls, row_id, user, label="Record"):
+    """
+    Enforce row ownership (OWASP A01 against IDOR):
+      - Returns (None, (response, 404)) if the ID does not exist.
+      - Calls abort(403) and logs a security event if the row belongs to another wedding.
+    """
+    row = db.session.get(model_cls, int(row_id))
+    if row is None:
+        return None, (jsonify({"ok": False, "error": f"{label} not found."}), 404)
+    if row.wedding_id != user.wedding.id:
+        current_app.logger.warning(
+            "SECURITY 403 IDOR denied user_id=%s wedding_id=%s target=%s:%s path=%s",
+            user.id,
+            user.wedding.id,
+            model_cls.__name__,
+            row_id,
+            request.path,
+        )
+        abort(403, description="Forbidden: you do not have access to this record.")
+    return row, None
+
+
+def commit_or_rollback():
+    """Commit the current SQLAlchemy transaction safely, rolling back on database errors."""
+    try:
+        db.session.commit()
+        return True
+    except SQLAlchemyError as exc:
+        db.session.rollback()
+        current_app.logger.error("Database commit failed on %s: %s", request.path, type(exc).__name__)
+        return False
 
 
 def generate_rsvp_token():
@@ -197,8 +269,8 @@ def get_currency_prefs():
 
 
 def get_stored_geoapify_key():
-    row = db.session.get(AppSetting, "geoapify_key")
-    return row.value.strip() if (row and row.value) else ""
+    """Resolve Geoapify API key from environment variables (.env / Render)."""
+    return os.environ.get("GEOAPIFY_KEY", "").strip()
 
 
 # ---------- Public & Couple Serializers --------------------------------------
@@ -353,7 +425,7 @@ def serialize_couple_workspace(user):
     if user.chat_quota_date != today:
         user.chat_count_today = 0
         user.chat_quota_date = today
-        db.session.commit()
+        commit_or_rollback()
 
     w = user.wedding
     saved_dir_codes = [
@@ -389,14 +461,14 @@ def serialize_couple_workspace(user):
     ]
     guests = [
         {
-            "id": g.id,
-            "name": g.name,
-            "phone": g.phone,
-            "status": g.rsvp_status,
-            "plus": g.plus_ones,
-            "diet": g.dietary_notes,
+            "id": g_row.id,
+            "name": g_row.name,
+            "phone": g_row.phone,
+            "status": g_row.rsvp_status,
+            "plus": g_row.plus_ones,
+            "diet": g_row.dietary_notes,
         }
-        for g in w.guests
+        for g_row in w.guests
     ]
     budget = [
         {
@@ -445,6 +517,7 @@ def serialize_couple_workspace(user):
     return {
         "name": user.name,
         "email": user.email,
+        "isAdmin": bool(user.is_admin),
         "googleLinked": bool(user.google_id),
         "hasPassword": bool(user.password_hash),
         "couple": w.couple_names,

@@ -1,184 +1,219 @@
 """
-<YOUR PROJECT NAME> -- a Flask web app (team project starter).
+3a2belkon (عقبالكن) -- Lebanese Wedding Discovery & Planning Atelier (Flask + PostgreSQL).
 
-Content comes from an external API (see api_client.py). The only data stored
-is user accounts and their favorites (see models.py). Authentication is
-email + password with Flask sessions.
+Modular Flask application registering 5 domain Blueprints:
+  - public   (/, /map, /venues, /services, /api/*)
+  - auth     (/auth, /register, /signup, /login, /profile*, /auth/google*, /logout, /preferences/currency)
+  - planning (/dashboard, /wedding/*, /shortlist/*, /guests/*, /rsvp/<token>, /budget/*)
+  - bookings (/bookings/*, /messages/provider)
+  - chat     (/chat)
 
-Run locally:   flask run --debug    ->   http://127.0.0.1:5000
+Compatible out of the box with:
+  - Render Web Service (gunicorn app:app) + Render PostgreSQL (DATABASE_URL)
+  - Local development (flask run / python app.py) with SQLite fallback (app.db)
 """
+from datetime import timedelta
 import os
-from functools import wraps
-from helpers import init_oauth
-from blueprints.auth import auth_bp
-from blueprints.bookings import bookings_bp
-from blueprints.planning import planning_bp
-from blueprints.public import public_bp
 
-from flask import (Flask, render_template, request, redirect, url_for,
-                   session, flash, abort)
-from werkzeug.security import generate_password_hash, check_password_hash
+from dotenv import load_dotenv
 
-from models import db, User, Favorite
-import api_client
-from validators import validate_signup, validate_login
+load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
-app = Flask(__name__)
-app.secret_key = os.environ.get("SECRET_KEY", "dev-only-change-me")
+from flask import Flask, flash, g, jsonify, redirect, render_template, request, session, url_for
+from sqlalchemy import inspect, text
+
+from blueprints import ALL_BLUEPRINTS
+from helpers import (
+    get_csrf_token,
+    get_currency_prefs,
+    init_oauth,
+    limiter,
+    wants_json,
+)
+from models import User, db
+from seed_data import seed_database
 
 
 def database_uri():
-    """PostgreSQL on Render (DATABASE_URL), else a local SQLite file."""
-    url = os.environ.get("DATABASE_URL")
+    """Use Render PostgreSQL when DATABASE_URL is set, otherwise local SQLite."""
+    url = os.environ.get("DATABASE_URL", "").strip()
     if url:
         if url.startswith("postgres://"):
             url = url.replace("postgres://", "postgresql://", 1)
         if url.startswith("postgresql://"):
             url = url.replace("postgresql://", "postgresql+psycopg2://", 1)
         return url
-    return "sqlite:///" + os.path.abspath("app.db")
+    db_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "app.db")
+    return "sqlite:///" + db_path
 
 
-app.config["SQLALCHEMY_DATABASE_URI"] = database_uri()
-app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
-db.init_app(app)
-with app.app_context():
-    db.create_all()
-init_oauth(app)
-for bp in (public_bp, auth_bp, planning_bp, bookings_bp):
-    app.register_blueprint(bp)
-
-@app.after_request
-def no_saved_copies(response):
-    """Tell the browser not to keep an old copy of our pages.
-    Without this, pressing Back after signing in shows the page as it looked
-    BEFORE you signed in, so it looks like you were signed out."""
-    if response.mimetype == "text/html":
-        response.headers["Cache-Control"] = "no-store"
-    return response
+def _ensure_user_columns():
+    """Ensure upgraded databases have is_active and is_admin columns on users."""
+    inspector = inspect(db.engine)
+    if "users" not in inspector.get_table_names():
+        return
+    existing_cols = {col["name"] for col in inspector.get_columns("users")}
+    with db.engine.begin() as conn:
+        if "is_active" not in existing_cols:
+            conn.execute(text("ALTER TABLE users ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT TRUE"))
+        if "is_admin" not in existing_cols:
+            conn.execute(text("ALTER TABLE users ADD COLUMN is_admin BOOLEAN NOT NULL DEFAULT FALSE"))
 
 
-@app.context_processor
-def inject_globals():
-    """Make the logged-in user (and their favorite ids) available in templates."""
-    user = None
-    favorite_ids = set()
-    if "user_id" in session:
-        user = User.query.get(session["user_id"])
-        if user:
-            favorite_ids = {f.item_id for f in user.favorites}
-    return {"current_user": user, "favorite_ids": favorite_ids}
+def create_app(test_config=None):
+    flask_app = Flask(__name__)
+
+    env_secret = os.environ.get("SECRET_KEY", "").strip()
+    if os.environ.get("RENDER") and not env_secret:
+        raise RuntimeError("SECRET_KEY must be configured in production environment variables.")
+    flask_app.secret_key = env_secret or "dev-only-local-3a2belkon-secret"
+
+    # Secure session cookie settings (OWASP A02)
+    flask_app.config["SESSION_COOKIE_HTTPONLY"] = True
+    flask_app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+    flask_app.config["SESSION_COOKIE_SECURE"] = bool(os.environ.get("RENDER"))
+    flask_app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=12)
+
+    flask_app.config["SQLALCHEMY_DATABASE_URI"] = database_uri()
+    flask_app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+    flask_app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
+        "pool_pre_ping": True,
+        "pool_recycle": 280,
+    }
+
+    if test_config:
+        flask_app.config.update(test_config)
+
+    db.init_app(flask_app)
+    limiter.init_app(flask_app)
+    init_oauth(flask_app)
+
+    for bp in ALL_BLUEPRINTS:
+        flask_app.register_blueprint(bp)
+
+    @flask_app.before_request
+    def enforce_active_user():
+        """Load g.user and verify user.is_active on every request (OWASP A07)."""
+        g.user = None
+        uid = session.get("user_id")
+        if not uid:
+            return None
+        try:
+            user = db.session.get(User, int(uid))
+        except (TypeError, ValueError):
+            session.pop("user_id", None)
+            return None
+
+        if not user:
+            session.pop("user_id", None)
+            return None
+
+        if not user.is_active:
+            flask_app.logger.warning(
+                "SECURITY 403 deactivated account blocked user_id=%s path=%s",
+                user.id,
+                request.path,
+            )
+            session.clear()
+            if wants_json():
+                return jsonify({"ok": False, "error": "This account has been deactivated."}), 403
+            flash("This account has been deactivated.")
+            return redirect(url_for("auth.auth_page"))
+
+        g.user = user
+        return None
+
+    @flask_app.after_request
+    def apply_security_headers(response):
+        """Apply Cache-Control, CSP, nosniff, frame protection, and HSTS headers (OWASP A04/A05)."""
+        if response.mimetype == "text/html":
+            response.headers["Cache-Control"] = "no-store"
+
+        response.headers.setdefault(
+            "Content-Security-Policy",
+            (
+                "default-src 'self'; "
+                "script-src 'self'; "
+                "style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; "
+                "font-src 'self' https://fonts.gstatic.com; "
+                "img-src 'self' data: https:; "
+                "connect-src 'self'; "
+                "frame-ancestors 'none'; "
+                "base-uri 'self'; "
+                "form-action 'self' https://accounts.google.com"
+            ),
+        )
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+
+        if os.environ.get("RENDER") or request.is_secure:
+            response.headers.setdefault(
+                "Strict-Transport-Security",
+                "max-age=31536000; includeSubDomains",
+            )
+        return response
+
+    @flask_app.context_processor
+    def inject_globals():
+        curr, rate = get_currency_prefs()
+        return {
+            "current_user": getattr(g, "user", None),
+            "csrf_token": get_csrf_token(),
+            "active_currency": curr,
+            "active_lbp_rate": rate,
+        }
+
+    @flask_app.errorhandler(403)
+    def handle_forbidden(err):
+        msg = getattr(err, "description", None) or "You do not have permission to perform this action."
+        flask_app.logger.warning("SECURITY 403 Forbidden path=%s ip=%s", request.path, request.remote_addr)
+        if wants_json():
+            return jsonify({"ok": False, "error": str(msg)}), 403
+        return render_template("404.html", status_code=403, error_title="Access Denied", error_message=str(msg)), 403
+
+    @flask_app.errorhandler(404)
+    def handle_not_found(_err):
+        if wants_json():
+            return jsonify({"ok": False, "error": "The requested resource was not found."}), 404
+        return render_template(
+            "404.html",
+            status_code=404,
+            error_title="Page Not Found",
+            error_message="We could not find that page on 3a2belkon.",
+        ), 404
+
+    @flask_app.errorhandler(429)
+    def handle_rate_limit(_err):
+        flask_app.logger.warning("SECURITY 429 Rate limit exceeded path=%s ip=%s", request.path, request.remote_addr)
+        if wants_json():
+            return jsonify({"ok": False, "error": "Too many requests. Please wait a moment and try again."}), 429
+        return render_template(
+            "404.html",
+            status_code=429,
+            error_title="Too Many Requests",
+            error_message="Please wait a moment before trying again.",
+        ), 429
+
+    @flask_app.errorhandler(500)
+    def handle_server_error(err):
+        db.session.rollback()
+        flask_app.logger.error("ERROR 500 on path=%s: %s", request.path, type(err).__name__)
+        if wants_json():
+            return jsonify({"ok": False, "error": "An unexpected server error occurred. Please try again."}), 500
+        return render_template("500.html"), 500
+
+    if not os.environ.get("SKIP_STARTUP_SEED") and not flask_app.config.get("TESTING"):
+        with flask_app.app_context():
+            db.create_all()
+            _ensure_user_columns()
+            seed_database()
+
+    return flask_app
 
 
-def login_required(view):
-    @wraps(view)
-    def wrapped(*args, **kwargs):
-        if "user_id" not in session:
-            flash("Please log in first.")
-            return redirect(url_for("auth.auth_page", next=request.path))
-        return view(*args, **kwargs)
-    return wrapped
-
-
-# ---------- content (from your API) --------------------------------
-# @app.route("/")
-# def home():
-#     return render_template("home.html")
-
-
-@app.route("/search")
-def search():
-    query = request.args.get("q", "").strip()
-    items = api_client.search(query) if query else []
-    return render_template("results.html", items=items, query=query)
-
-
-@app.route("/item/<item_id>")
-def item(item_id):
-    data = api_client.get_item(item_id)
-    if not data:
-        abort(404)
-    return render_template("detail.html", item=data)
-
-
-# ===================================================================
-# AUTHENTICATION  --  YOU BUILD THIS (sign-up, log-in, log-out, sessions)
-# ===================================================================
-# This is YOUR work. The routes below are stubs. Implement them using what
-# you learned in the "Sessions & Login" slides. Tools already imported for
-# you at the top: generate_password_hash, check_password_hash, session,
-# and the validators validate_signup / validate_login.
-#
-# What each route should do:
-#   signup (POST): validate the form; reject an email that already exists;
-#                  hash the password; create the User; store session["user_id"];
-#                  redirect home.
-#   login  (POST): validate; find the user by email; check_password_hash;
-#                  on success store session["user_id"]; else show an error.
-#   logout        : session.clear(); redirect home.
-# A worked version of favorites below shows how session["user_id"] is used.
-
-# @app.route("/signup", methods=["GET", "POST"])
-# def signup():
-#     if request.method == "POST":
-#         # TODO: implement sign-up (see the Sessions & Login slides).
-#         pass
-#     return render_template("signup.html", errors={}, data={})
-
-
-# @app.route("/login", methods=["GET", "POST"])
-# def login():
-#     if request.method == "POST":
-#         # TODO: implement log-in (see the Sessions & Login slides).
-#         pass
-#     return render_template("login.html", errors={}, data={})
-
-
-# @app.route("/logout")
-# def logout():
-#     # TODO: end the session (hint: session.clear()), then redirect home.
-#     return redirect(url_for("home"))
-
-
-# ---------- favorites (login required) -----------------------------
-@app.route("/favorites")
-@login_required
-def favorites():
-    items = Favorite.query.filter_by(user_id=session["user_id"]).all()
-    return render_template("favorites.html", favorites=items)
-
-
-@app.route("/favorites/add", methods=["POST"])
-@login_required
-def favorites_add():
-    item_id = request.form.get("item_id", "").strip()
-    if item_id:
-        exists = Favorite.query.filter_by(
-            user_id=session["user_id"], item_id=item_id).first()
-        if exists:
-            flash("Already in your favorites.")
-        else:
-            db.session.add(Favorite(
-                user_id=session["user_id"], item_id=item_id,
-                item_title=request.form.get("item_title", ""),
-                item_image=request.form.get("item_image", "")))
-            db.session.commit()
-            flash("Saved to favorites.")
-    return redirect(request.form.get("next") or url_for("favorites"))
-
-
-@app.route("/favorites/remove", methods=["POST"])
-@login_required
-def favorites_remove():
-    item_id = request.form.get("item_id", "").strip()
-    fav = Favorite.query.filter_by(
-        user_id=session["user_id"], item_id=item_id).first()
-    if fav:
-        db.session.delete(fav)
-        db.session.commit()
-        flash("Removed from favorites.")
-    return redirect(request.form.get("next") or url_for("favorites"))
+app = create_app()
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(host="127.0.0.1", port=5000, debug=os.environ.get("FLASK_DEBUG") == "1")

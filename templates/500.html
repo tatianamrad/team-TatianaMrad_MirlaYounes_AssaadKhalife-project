@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Server Error — 3a2belkon{% endblock %}
+{% block main_attrs %} class="lx-section"{% endblock %}
+
+{% block content %}
+  <header class="lx-section-head">
+    <p class="lx-eyebrow">Error 500</p>
+    <h1>Something Went Wrong</h1>
+    <p>An unexpected error occurred on our server. Your planning data is safe—please try again in a moment.</p>
+  </header>
+  <p class="lx-center">
+    <a href="{{ url_for('public.home') }}" class="lx-btn lx-btn-rose">Return Home</a>
+    <a href="{{ url_for('public.venues_map') }}" class="lx-btn lx-btn-dark">Browse Venues Map</a>
+  </p>
+{% endblock %}
