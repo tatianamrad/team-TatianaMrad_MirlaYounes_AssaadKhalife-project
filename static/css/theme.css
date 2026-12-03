@@ -112,6 +112,7 @@
   --map-float-bg:    rgba(255, 255, 255, 0.96);
 }
 
+:root[data-theme="light"],
 :root:has(> head > meta[name="color-scheme"][content="light"]) {
   color-scheme: light;
 }
@@ -420,7 +421,9 @@ body::before {
   margin: 0;
   padding: 0;
 }
-.lx-drawer-list a {
+.lx-drawer-list a,
+.lx-drawer-list a:link,
+.lx-drawer-list a:visited {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -430,7 +433,8 @@ body::before {
   text-decoration: none;
   font-size: 1.02rem;
 }
-.lx-drawer-list a:hover { background: var(--lx-blush); color: var(--lx-rose); }
+.lx-drawer-list a:hover,
+.lx-drawer-list a:active { background: var(--lx-blush); color: var(--lx-rose); }
 .lx-drawer-list a::after { content: "›"; font-size: 1.3rem; color: var(--lx-stone); }
 .lx-lock { font-size: 0.8rem; opacity: .6; margin-left: auto; margin-right: 10px; }
 
@@ -901,7 +905,11 @@ span.lx-img-traiteur, span.lx-img-photographer, span.lx-img-zaffe {
 .dash-banner .spaced-caps,
 .profile-hero-card .spaced-caps { color: #F7E9E6; }
 .dash-banner a.preset-tag,
-.profile-hero-card a.preset-tag {
+.dash-banner a.preset-tag:link,
+.dash-banner a.preset-tag:visited,
+.profile-hero-card a.preset-tag,
+.profile-hero-card a.preset-tag:link,
+.profile-hero-card a.preset-tag:visited {
   color: #FFFFFF;
   background: rgba(255, 255, 255, 0.14);
   border: 1px solid rgba(255, 255, 255, 0.5);
@@ -1149,7 +1157,7 @@ body.map-viewport-body .concierge-drawer { bottom: 88px; }
 
 /* ---------- 7. Automatic OS & Burger-Menu Dark Mode (GIN446 Week 2B) ---------- */
 @media (prefers-color-scheme: dark) {
-  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) {
+  :root:not([data-theme="light"]):not(:has(> head > meta[name="color-scheme"][content="light"])) {
     color-scheme: dark;
     --white:           #251D1D;
     --lx-ivory:        #181313;
@@ -1209,16 +1217,17 @@ body.map-viewport-body .concierge-drawer { bottom: 88px; }
     --sketch-blend:    normal;
     --map-float-bg:    rgba(37, 29, 29, 0.94);
   }
-  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .lx-when-light {
+  :root:not([data-theme="light"]):not(:has(> head > meta[name="color-scheme"][content="light"])) .lx-when-light {
     display: none;
   }
-  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .lx-when-dark {
+  :root:not([data-theme="light"]):not(:has(> head > meta[name="color-scheme"][content="light"])) .lx-when-dark {
     display: inline-flex;
     align-items: center;
     gap: 6px;
   }
 }
 
+:root[data-theme="dark"],
 :root:has(> head > meta[name="color-scheme"][content="dark"]) {
   color-scheme: dark;
   --white:           #251D1D;
@@ -1279,9 +1288,11 @@ body.map-viewport-body .concierge-drawer { bottom: 88px; }
   --sketch-blend:    normal;
   --map-float-bg:    rgba(37, 29, 29, 0.94);
 }
+:root[data-theme="dark"] .lx-when-light,
 :root:has(> head > meta[name="color-scheme"][content="dark"]) .lx-when-light {
   display: none;
 }
+:root[data-theme="dark"] .lx-when-dark,
 :root:has(> head > meta[name="color-scheme"][content="dark"]) .lx-when-dark {
   display: inline-flex;
   align-items: center;

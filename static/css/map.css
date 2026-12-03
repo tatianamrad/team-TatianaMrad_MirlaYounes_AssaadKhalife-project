@@ -675,7 +675,7 @@ body.list-open .pullup-sheet-body { overflow: visible; }
   border-bottom: 1px solid var(--lx-line, #EEDDD8);
   text-align: center;
 }
-.venue-illustration-box img { width: 100%; height: 150px; object-fit: contain; margin: 0 auto; }
+.venue-illustration-box img { width: 100%; height: 165px; object-fit: cover; border-radius: 6px; margin: 0 auto; }
 
 .venue-card-body {
   padding: 16px 18px 18px;

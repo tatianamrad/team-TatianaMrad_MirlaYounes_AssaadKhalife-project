@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}3a2belkon (عقْبَالْكُن) — Lebanese Wedding Venues Map{% endblock %}
-{% block body_attrs %} class="map-viewport-body"{% endblock %}
+{% block body_attrs %} class="map-viewport-body{{ ' list-open' if page_bootstrap is defined and page_bootstrap.get('initialView') == 'list' else '' }}"{% endblock %}
 {% block extra_css %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/map.css') }}">
 {% endblock %}

@@ -1128,7 +1128,7 @@
       }
 
       grid.replaceChildren(
-        ...allVenuesList.map(v => {
+        ...allVenuesList.map((v, idx) => {
           const vid = safeId(v.id);
           const trs = (v.providers || []).map(getProvider).filter(p => p && p.cat === "traiteur").map(p => p.name).join(", ");
           const phs = (v.providers || []).map(getProvider).filter(p => p && p.cat === "photographer").map(p => p.name).join(", ");
@@ -1165,7 +1165,7 @@
                 width: "640",
                 height: "400",
                 className: "ink-sketch",
-                loading: "lazy"
+                loading: idx < 6 ? "eager" : "lazy"
               })
             ),
             domEl(
@@ -1777,6 +1777,7 @@
   }
 
   document.getElementById("pullUpListSheet").classList.toggle("open", mapView.listOpen);
+  document.body.classList.toggle("list-open", mapView.listOpen);
   renderMapViewport();
   renderPullUpListCards();
   renderVenueRightTab();

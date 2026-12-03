@@ -33,10 +33,14 @@
   }
 
   function applyScheme(stored) {
-    if (!schemeMeta) {
-      return;
+    if (schemeMeta) {
+      schemeMeta.content = stored || "light dark";
     }
-    schemeMeta.content = stored || "light dark";
+    if (stored === "light" || stored === "dark") {
+      document.documentElement.setAttribute("data-theme", stored);
+    } else {
+      document.documentElement.removeAttribute("data-theme");
+    }
   }
 
   async function syncServerScheme(stored) {

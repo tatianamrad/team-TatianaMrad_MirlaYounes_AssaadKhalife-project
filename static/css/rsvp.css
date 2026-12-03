@@ -10,6 +10,7 @@
 }
 [lang="ar"] { font-family: "Amiri", "Traditional Arabic", serif; }
 .lx-brand-name { font-family: var(--serif); font-weight: 700; font-variant-numeric: oldstyle-nums; letter-spacing: 0.015em; font-size: 1.08em; }
+:root[data-theme="light"],
 :root:has(> head > meta[name="color-scheme"][content="light"]) { color-scheme: light; }
 [hidden] { display: none !important; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
@@ -68,8 +69,16 @@ footer { text-align: center; padding: 20px; font-size: 0.8rem; color: var(--mute
 
 select option { background-color: var(--paper); color: var(--ink); }
 
+@media (max-width: 520px) {
+  .rsvp-header { padding: 14px 16px; gap: 8px; flex-wrap: wrap; }
+  .rsvp-brand { font-size: 1.25rem; }
+  main { margin: 24px auto; padding: 0 14px; }
+  .rsvp-card { padding: 22px 18px; }
+  .grid-2 { grid-template-columns: 1fr; }
+}
+
 @media (prefers-color-scheme: dark) {
-  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) {
+  :root:not([data-theme="light"]):not(:has(> head > meta[name="color-scheme"][content="light"])) {
     color-scheme: dark;
     --surface: #24201D;
     --paper: #1A1715; --paper-warm: #221E1B; --ink: #F4EFE8; --ink-soft: #D8CFC3; --muted: #B0A698;
@@ -79,6 +88,7 @@ select option { background-color: var(--paper); color: var(--ink); }
   }
 }
 
+:root[data-theme="dark"],
 :root:has(> head > meta[name="color-scheme"][content="dark"]) {
   color-scheme: dark;
   --surface: #24201D;
