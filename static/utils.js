@@ -1,55 +1,138 @@
 /*
- * static/utils.js -- shared helpers loaded on every page by base.html.
- *
- * base.html puts the page's data in <script id="pageBootstrap" type="application/json">
- * and then loads this file. index.js, dashboard.js, map.html, auth.html and
- * profile.html all use the global `app` object and the helper functions below.
+ * static/utils.js -- Shared UI, safe DOM builders, header account slot,
+ * currency switcher, password visibility toggle, and CSRF-protected fetch client.
  */
 
-// ---------- page data ----------
-// `app` holds everything the server sent for this page (venues, providers,
-// the logged-in couple, currency, CSRF token...). Pages read and update it.
-var app = (function () {
-  var el = document.getElementById("pageBootstrap");
-  if (!el) return {};
+const app = (() => {
+  const bootEl = document.getElementById("pageBootstrap");
+  if (!bootEl) {
+    return {};
+  }
   try {
-    return JSON.parse(el.textContent) || {};
-  } catch (e) {
+    return JSON.parse(bootEl.textContent || "{}") || {};
+  } catch (_err) {
     return {};
   }
 })();
-app.venues = app.venues || [];
-app.providers = app.providers || [];
-app.currency = app.currency === "LBP" ? "LBP" : "USD";
-app.lbpRate = Number(app.lbpRate) || 89500;
 
-// ---------- calendar months ----------
-// The venue calendar (map.html) shows these months: this month + the next 23.
-// Built from today's date, so it never runs out.
-var months = (function () {
-  var names = ["January", "February", "March", "April", "May", "June",
-               "July", "August", "September", "October", "November", "December"];
-  var list = [];
-  var today = new Date();
-  for (var i = 0; i < 24; i++) {
-    var d = new Date(today.getFullYear(), today.getMonth() + i, 1);   // 1st of each month
-    var y = d.getFullYear();
-    var m = d.getMonth() + 1;                                          // 1 = January
+app.venues = Array.isArray(app.venues) ? app.venues : [];
+app.providers = Array.isArray(app.providers) ? app.providers : [];
+app.currency = app.currency === "LBP" ? "LBP" : "USD";
+app.lbpRate = Number(app.lbpRate) >= 1000 ? Number(app.lbpRate) : 89500;
+
+function getCsrfToken() {
+  const meta = document.querySelector('meta[name="csrf-token"]');
+  const metaVal = meta ? meta.getAttribute("content") : "";
+  return String(app.csrfToken || metaVal || "");
+}
+
+function setCsrfToken(nextToken) {
+  if (!nextToken) {
+    return;
+  }
+  app.csrfToken = String(nextToken);
+  const meta = document.querySelector('meta[name="csrf-token"]');
+  if (meta) {
+    meta.setAttribute("content", app.csrfToken);
+  }
+}
+if (app.csrfToken) {
+  setCsrfToken(app.csrfToken);
+}
+
+// 24 rolling calendar months starting from the current month
+const months = (() => {
+  const names = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"
+  ];
+  const list = [];
+  const today = new Date();
+  for (let i = 0; i < 24; i += 1) {
+    const d = new Date(today.getFullYear(), today.getMonth() + i, 1);
+    const y = d.getFullYear();
+    const m = d.getMonth() + 1;
     list.push({
-      name: names[m - 1] + " " + y,                                    // "December 2026"
-      y: y,
-      m: m,
-      days: new Date(y, m, 0).getDate(),                               // 28, 29, 30 or 31
-      pad: d.getDay()                                                   // empty boxes before the 1st (0 = Sunday)
+      name: `${names[m - 1]} ${y}`,
+      y,
+      m,
+      days: new Date(y, m, 0).getDate(),
+      pad: d.getDay()
     });
   }
   return list;
 })();
 
-// ---------- text safety ----------
-// Use for ANY text put inside innerHTML, so names like <b> can't break the page.
+// ---------- Safe DOM Construction Helpers (zero innerHTML) ----------
+function appendChildren(parent, children) {
+  for (const child of children) {
+    if (Array.isArray(child)) {
+      appendChildren(parent, child);
+    } else if (child !== null && child !== undefined && child !== false) {
+      if (child instanceof Node) {
+        parent.appendChild(child);
+      } else {
+        parent.appendChild(document.createTextNode(String(child)));
+      }
+    }
+  }
+}
+
+function domEl(tag, attrs, ...children) {
+  const node = document.createElement(tag);
+  if (attrs && typeof attrs === "object") {
+    for (const [key, val] of Object.entries(attrs)) {
+      if (val === null || val === undefined || val === false) {
+        continue;
+      }
+      if (key === "className") {
+        node.className = String(val);
+      } else if (key === "dataset" && typeof val === "object") {
+        for (const [dk, dv] of Object.entries(val)) {
+          if (dv !== null && dv !== undefined) {
+            node.dataset[dk] = String(dv);
+          }
+        }
+      } else if (key === "cssVars" && typeof val === "object") {
+        for (const [vk, vv] of Object.entries(val)) {
+          if (vv !== null && vv !== undefined) {
+            node.style.setProperty(vk, String(vv));
+          }
+        }
+      } else if (key === "hidden" || key === "disabled" || key === "selected" || key === "checked" || key === "readOnly") {
+        node[key] = Boolean(val);
+      } else if (key === "value") {
+        node.value = String(val);
+      } else {
+        node.setAttribute(key, val === true ? "" : String(val));
+      }
+    }
+  }
+  appendChildren(node, children);
+  return node;
+}
+
+function svgEl(tag, attrs, ...children) {
+  const ns = "http://www.w3.org/2000/svg";
+  const node = document.createElementNS(ns, tag);
+  if (attrs && typeof attrs === "object") {
+    for (const [key, val] of Object.entries(attrs)) {
+      if (val !== null && val !== undefined && val !== false) {
+        node.setAttribute(key, String(val));
+      }
+    }
+  }
+  for (const child of children) {
+    if (child instanceof Node) {
+      node.appendChild(child);
+    }
+  }
+  return node;
+}
+
 function escapeHtml(value) {
-  return String(value == null ? "" : value)
+  const str = value === null || value === undefined ? "" : String(value);
+  return str
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
@@ -57,84 +140,83 @@ function escapeHtml(value) {
     .replace(/'/g, "&#39;");
 }
 
-// For values put inside a URL (?q=..., /rsvp/<token>).
 function encodeParam(value) {
-  return encodeURIComponent(String(value == null ? "" : value));
+  const str = value === null || value === undefined ? "" : String(value);
+  return encodeURIComponent(str);
 }
 
-// Keeps only safe characters for ids stored in data-* attributes (v1, p12, gp_abc, cv_3).
 function safeId(value) {
-  return String(value == null ? "" : value).replace(/[^A-Za-z0-9_-]/g, "");
+  const str = value === null || value === undefined ? "" : String(value);
+  return str.replace(/[^A-Za-z0-9_-]/g, "");
 }
 
-// ---------- small data helpers ----------
 function hasCoords(obj) {
-  if (!obj || obj.lat == null || obj.lon == null || obj.lat === "" || obj.lon === "") return false;
-  return isFinite(Number(obj.lat)) && isFinite(Number(obj.lon));
+  if (!obj || obj.lat === null || obj.lat === undefined || obj.lon === null || obj.lon === undefined || obj.lat === "" || obj.lon === "") {
+    return false;
+  }
+  return Number.isFinite(Number(obj.lat)) && Number.isFinite(Number(obj.lon));
 }
 
 function getProvider(code) {
-  return app.providers.find(function (p) { return p.id === code; }) || null;
+  return app.providers.find(p => p.id === code) || null;
 }
 
-// The logged-in couple's wedding data, or null when nobody is signed in.
 function currentWedding() {
   return app.signedIn !== false && app.couple ? app.couple : null;
 }
 
-// Builds "/map?q=byblos#hash", leaving out empty values.
 function buildCleanFilterUrl(base, params, hash) {
-  var qs = new URLSearchParams();
-  Object.keys(params || {}).forEach(function (key) {
-    var val = params[key];
-    if (val != null && String(val).trim() !== "") qs.set(key, String(val).trim());
+  const qs = new URLSearchParams();
+  Object.entries(params || {}).forEach(([key, val]) => {
+    if (val !== null && val !== undefined && String(val).trim() !== "") {
+      qs.set(key, String(val).trim());
+    }
   });
-  var query = qs.toString();
-  return (base || "/") + (query ? "?" + query : "") + (hash ? "#" + String(hash).replace(/^#/, "") : "");
+  const query = qs.toString();
+  const suffix = hash ? `#${String(hash).replace(/^#/, "")}` : "";
+  return `${base || "/"}${query ? `?${query}` : ""}${suffix}`;
 }
 
-// ---------- money ----------
-// All amounts are stored in USD; these show them in the currency the user picked.
+// ---------- Money Formatting ----------
 function formatMoney(usd) {
-  var n = Number(usd) || 0;
+  const n = Number(usd) || 0;
   if (app.currency === "LBP") {
-    return Math.round(n * app.lbpRate).toLocaleString("en-US") + " LBP";
+    return `${Math.round(n * app.lbpRate).toLocaleString("en-US")} LBP`;
   }
-  return "$" + Math.round(n).toLocaleString("en-US");
+  return `$${Math.round(n).toLocaleString("en-US")}`;
 }
 
-// Short form for big numbers: $35K, 3.1B LBP.
 function formatMoneyCompact(usd) {
-  var n = Number(usd) || 0;
-  var lbp = app.currency === "LBP";
-  var v = lbp ? n * app.lbpRate : n;
-  var units = [[1e9, "B"], [1e6, "M"], [1e3, "K"]];
-  var text = Math.round(v).toLocaleString("en-US");
-  for (var i = 0; i < units.length; i++) {
-    if (Math.abs(v) >= units[i][0]) {
-      text = (v / units[i][0]).toFixed(1).replace(/\.0$/, "") + units[i][1];
+  const n = Number(usd) || 0;
+  const lbp = app.currency === "LBP";
+  const v = lbp ? n * app.lbpRate : n;
+  const units = [[1e9, "B"], [1e6, "M"], [1e3, "K"]];
+  let text = Math.round(v).toLocaleString("en-US");
+  for (const [threshold, suffix] of units) {
+    if (Math.abs(v) >= threshold) {
+      text = `${(v / threshold).toFixed(1).replace(/\.0$/, "")}${suffix}`;
       break;
     }
   }
-  return lbp ? text + " LBP" : "$" + text;
+  return lbp ? `${text} LBP` : `$${text}`;
 }
 
-// Main amount in the chosen currency, with the other currency underneath (HTML).
-function formatDualMoneyHtml(usd) {
-  var n = Number(usd) || 0;
-  var other = app.currency === "LBP"
-    ? "$" + Math.round(n).toLocaleString("en-US")
-    : Math.round(n * app.lbpRate).toLocaleString("en-US") + " LBP";
-  return escapeHtml(formatMoney(n)) +
-    '<br><small class="muted">' + escapeHtml(other) + "</small>";
+function formatDualMoneyNode(usd) {
+  const n = Number(usd) || 0;
+  const other = app.currency === "LBP"
+    ? `$${Math.round(n).toLocaleString("en-US")}`
+    : `${Math.round(n * app.lbpRate).toLocaleString("en-US")} LBP`;
+  const frag = document.createDocumentFragment();
+  frag.appendChild(document.createTextNode(formatMoney(n)));
+  frag.appendChild(document.createElement("br"));
+  frag.appendChild(domEl("small", { className: "muted" }, other));
+  return frag;
 }
 
-// ---------- talking to the server ----------
-// Sends JSON with the CSRF token. Always resolves to { response, data } so
-// pages can do: const { data } = await apiPost("/guests/add", {...}); if (data.ok) ...
+// ---------- Authenticated Fetch Client ----------
 async function apiPost(path, body) {
-  var response = null;
-  var data;
+  let response = null;
+  let data = { ok: false };
   try {
     response = await fetch(path, {
       method: "POST",
@@ -143,143 +225,204 @@ async function apiPost(path, body) {
         "Content-Type": "application/json",
         "Accept": "application/json",
         "X-Requested-With": "XMLHttpRequest",
-        "X-CSRFToken": app.csrfToken || ""
+        "X-CSRFToken": getCsrfToken()
       },
       body: JSON.stringify(body || {})
     });
-    var isJson = (response.headers.get("Content-Type") || "").indexOf("application/json") !== -1;
-    data = isJson ? await response.json() : { ok: response.ok };
+
+    const isJson = (response.headers.get("Content-Type") || "").includes("application/json");
+    if (isJson) {
+      data = await response.json();
+    } else {
+      data = { ok: response.ok };
+    }
+
+    if (!response.ok) {
+      const fallbackMsg =
+        (data && data.error) ||
+        (response.status === 400 ? "Your session expired. Please refresh the page and try again." : "") ||
+        (response.status === 401 ? "Please sign in to continue." : "") ||
+        (response.status === 403 ? "You do not have permission to perform this action." : "") ||
+        (response.status === 404 ? "Not found." : "") ||
+        (response.status === 429 ? "Too many requests. Please wait a moment and try again." : "") ||
+        "Something went wrong on the server. Please try again.";
+      throw new Error(fallbackMsg);
+    }
   } catch (err) {
-    data = { ok: false, error: "Could not reach the server. Check your connection and try again." };
+    const message = err instanceof Error && err.message
+      ? err.message
+      : "Could not reach the server. Check your connection and try again.";
+    data = {
+      ...(data && typeof data === "object" ? data : {}),
+      ok: false,
+      error: (data && data.error) || message
+    };
+  } finally {
+    if (data && data.csrfToken) {
+      setCsrfToken(data.csrfToken);
+    }
   }
-  if (!data || typeof data !== "object") data = { ok: false };
-  if (response && !response.ok && data.ok !== false) data.ok = false;
-  if (!data.ok && !data.error && response) {
-    if (response.status === 400) data.error = "Your session expired. Please refresh the page and try again.";
-    else if (response.status === 401) data.error = "Please sign in to continue.";
-    else if (response.status === 404) data.error = "Not found.";
-    else if (response.status >= 500) data.error = "Something went wrong on the server. Please try again.";
-  }
-  // The server sends a fresh CSRF token after logout.
-  if (data.csrfToken) app.csrfToken = data.csrfToken;
-  return { response: response, data: data };
+  return { response, data };
 }
 
-// ---------- messages ----------
-var _toastTimer = null;
+async function signOutEverywhere(nextDest) {
+  const { data } = await apiPost("/logout", { next: nextDest || "/" });
+  if (data.ok) {
+    window.location.assign(data.redirectUrl || nextDest || "/");
+  } else {
+    toast(data.error || "Could not sign out.");
+  }
+}
+
+// ---------- Toast Status Messages ----------
+let toastTimer = null;
 function toast(message) {
-  var el = document.getElementById("toastEl");
+  let el = document.getElementById("toastEl");
   if (!el) {
-    el = document.createElement("output");
-    el.id = "toastEl";
-    el.className = "toast";
-    el.setAttribute("role", "status");
-    el.setAttribute("aria-live", "polite");
+    el = domEl("output", {
+      id: "toastEl",
+      className: "toast",
+      role: "status",
+      "aria-live": "polite"
+    });
     document.body.appendChild(el);
   }
   el.textContent = String(message || "");
-  clearTimeout(_toastTimer);
-  _toastTimer = setTimeout(function () { el.textContent = ""; }, 3500);
+  el.classList.toggle("show", Boolean(message));
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    el.textContent = "";
+    el.classList.remove("show");
+  }, 3500);
 }
 
-// ---------- header (account + currency) ----------
-// Fills #headerAccountSlot with the same markup base.html draws on the server:
-// couple badge + name when signed in, "Log in" + "Sign up" when signed out.
-// Sign out lives in the side drawer (base.html has the form), not in the header.
-// options.onSignInClick: optional function to run instead of opening /auth.
-
-// Same rule as base.html: "Nadine & Karim" -> "NK", single name -> "N", empty -> "3"
-// (also used by the profile page's round badge)
+// ---------- Header Account Slot & Currency ----------
 function coupleInitials(name) {
-  var parts = String(name || "").replace(/[&+]/g, " ").split(/\s+/).filter(Boolean);
-  var first = parts[0] ? Array.from(parts[0])[0] : "3";
-  var second = parts[1] ? Array.from(parts[1])[0] : "";
-  return (first + second).toUpperCase();
+  const parts = String(name || "").replace(/[&+]/g, " ").split(/\s+/).filter(Boolean);
+  const first = parts[0] ? Array.from(parts[0])[0] : "3";
+  const second = parts[1] ? Array.from(parts[1])[0] : "";
+  return `${first}${second}`.toUpperCase();
 }
 
-function renderHeaderAccountSlot(opts) {
-  opts = opts || {};
-  var slot = document.getElementById("headerAccountSlot");
+function renderHeaderAccountSlot(opts = {}) {
+  const slot = document.getElementById("headerAccountSlot");
   if (slot) {
-    var w = currentWedding();
+    const w = currentWedding();
     if (w) {
-      slot.innerHTML =
-        '<a href="/dashboard" class="lx-account">' +
-        '<span class="lx-avatar" aria-hidden="true">' + escapeHtml(coupleInitials(w.couple)) + "</span>" +
-        '<span class="lx-link-btn">' + escapeHtml(w.couple || "My wedding") + "</span></a>";
+      const link = domEl(
+        "a",
+        { href: "/dashboard", className: "lx-account" },
+        domEl("span", { className: "lx-avatar", "aria-hidden": "true" }, coupleInitials(w.couple)),
+        domEl("span", { className: "lx-link-btn" }, w.couple || "My wedding")
+      );
+      slot.replaceChildren(link);
     } else {
-      var next = encodeParam(window.location.pathname + window.location.search);
-      slot.innerHTML =
-        '<a class="lx-btn lx-btn-dark" id="headerSignIn" href="/auth?mode=login&next=' + next + '">Log in</a> ' +
-        '<a class="lx-btn lx-btn-rose" href="/auth?mode=register&next=' + next + '">Sign up</a>';
-      var signIn = document.getElementById("headerSignIn");
-      if (signIn && typeof opts.onSignInClick === "function") {
-        signIn.addEventListener("click", function (e) {
+      const next = encodeParam(window.location.pathname + window.location.search);
+      const signInLink = domEl(
+        "a",
+        {
+          className: "lx-btn lx-btn-dark",
+          id: "headerSignIn",
+          href: `/auth?mode=login&next=${next}`
+        },
+        "Log in"
+      );
+      if (typeof opts.onSignInClick === "function") {
+        signInLink.addEventListener("click", e => {
           e.preventDefault();
           opts.onSignInClick();
         });
       }
+      const signUpLink = domEl(
+        "a",
+        {
+          className: "lx-btn lx-btn-rose",
+          href: `/auth?mode=register&next=${next}`
+        },
+        "Sign up"
+      );
+      slot.replaceChildren(signInLink, " ", signUpLink);
     }
   }
-  document.querySelectorAll(".curr-btn").forEach(function (b) {
-    b.classList.toggle("active", b.dataset.curr === app.currency);
-  });
+  markActiveCurrency();
 }
 
-// ---------- USD / LBP switch in the header ----------
-// Highlights the currency in use, and on click saves the choice on the server
-// (/preferences/currency) and reloads the page so every price uses it.
-// Pages with their own switch code (the dashboard, profile) keep handling it themselves.
 function markActiveCurrency() {
-  document.querySelectorAll(".curr-btn[data-curr]").forEach(function (b) {
-    var on = b.dataset.curr === app.currency;
+  document.querySelectorAll(".curr-btn[data-curr]").forEach(b => {
+    const on = b.dataset.curr === app.currency;
     b.classList.toggle("active", on);
     b.setAttribute("aria-pressed", String(on));
   });
 }
 markActiveCurrency();
 
-document.addEventListener("click", async function (e) {
-  var btn = e.target.closest(".curr-btn[data-curr]");
-  if (!btn || btn.hasAttribute("onclick") || window.pageHandlesCurrency) return;
-  if (btn.dataset.curr === app.currency) return;           // already selected
-  var result = await apiPost("/preferences/currency", { currency: btn.dataset.curr });
-  if (result.data.ok) window.location.reload();
-  else toast(result.data.error || "Could not change the currency.");
+document.addEventListener("click", async e => {
+  const btn = e.target.closest(".curr-btn[data-curr]");
+  if (!btn || window.pageHandlesCurrency) {
+    return;
+  }
+  if (btn.dataset.curr === app.currency) {
+    return;
+  }
+  const result = await apiPost("/preferences/currency", { currency: btn.dataset.curr });
+  if (result.data.ok) {
+    window.location.reload();
+  } else {
+    toast(result.data.error || "Could not change the currency.");
+  }
 });
 
-// ---------- show / hide password ----------
-// Puts a small eye button inside every password box on the page.
-// Click it once: you see what you typed. Click again: dots come back.
-function addPasswordEyes() {
-  var EYE_OPEN =
-    '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">' +
-    '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
-  var EYE_CLOSED =
-    '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">' +
-    '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/></svg>';
+// ---------- Accessible Password Show / Hide Toggle ----------
+function createEyeSvg(closed) {
+  const children = [
+    svgEl("path", { d: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" }),
+    svgEl("circle", { cx: "12", cy: "12", r: "3" })
+  ];
+  if (closed) {
+    children.push(svgEl("path", { d: "M3 3l18 18" }));
+  }
+  return svgEl(
+    "svg",
+    {
+      viewBox: "0 0 24 24",
+      width: "20",
+      height: "20",
+      fill: "none",
+      stroke: "currentColor",
+      "stroke-width": "1.6",
+      "aria-hidden": "true"
+    },
+    ...children
+  );
+}
 
-  document.querySelectorAll('input[type="password"]').forEach(function (input) {
-    // 1. wrap the box so the button can sit on top of its right edge
-    var wrap = document.createElement("span");
-    wrap.className = "pw-wrap";
+function addPasswordEyes() {
+  document.querySelectorAll('input[type="password"]').forEach(input => {
+    if (!input.parentNode || input.parentNode.classList.contains("pw-wrap")) {
+      return;
+    }
+    const wrap = domEl("span", { className: "pw-wrap" });
     input.parentNode.insertBefore(wrap, input);
     wrap.appendChild(input);
 
-    // 2. the eye button
-    var btn = document.createElement("button");
-    btn.type = "button";                       // "button" so it never submits the form
-    btn.className = "pw-eye";
-    btn.setAttribute("aria-label", "Show password");
-    btn.innerHTML = EYE_OPEN;
+    const btn = domEl(
+      "button",
+      {
+        type: "button",
+        className: "pw-eye",
+        "aria-label": "Show password",
+        "aria-pressed": "false"
+      },
+      createEyeSvg(false)
+    );
     wrap.appendChild(btn);
 
-    // 3. on click, switch between dots (password) and plain text
-    btn.addEventListener("click", function () {
-      var hidden = input.type === "password";
-      input.type = hidden ? "text" : "password";
-      btn.innerHTML = hidden ? EYE_CLOSED : EYE_OPEN;
-      btn.setAttribute("aria-label", hidden ? "Hide password" : "Show password");
+    btn.addEventListener("click", () => {
+      const reveal = input.type === "password";
+      input.type = reveal ? "text" : "password";
+      btn.replaceChildren(createEyeSvg(reveal));
+      btn.setAttribute("aria-label", reveal ? "Hide password" : "Show password");
+      btn.setAttribute("aria-pressed", String(reveal));
     });
   });
 }

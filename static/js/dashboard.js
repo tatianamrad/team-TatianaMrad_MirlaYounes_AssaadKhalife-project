@@ -1,35 +1,88 @@
+/*
+ * static/js/dashboard.js -- Couple Planning Atelier controller (zero innerHTML).
+ */
 (() => {
   const byId = id => document.getElementById(id);
-  const text = (id, t) => { byId(id).textContent = t; };
-  const E = escapeHtml;
+  const setText = (id, t) => {
+    const el = byId(id);
+    if (el) {
+      el.textContent = t;
+    }
+  };
   const isLbp = () => app.currency === "LBP";
   let provider = (app.providers[0] && app.providers[0].id) || "p1";
 
-  // ---------- helpers ----------
-  // POST, store the returned couple, re-render. Returns the response data.
   async function act(path, body = {}, okMsg, failMsg) {
     const { data } = await apiPost(path, body);
     if (data.ok && data.couple) {
       app.couple = data.couple;
-      if (Array.isArray(data.venues)) app.venues = data.venues;
+      if (Array.isArray(data.venues)) {
+        app.venues = data.venues;
+      }
       render();
-      if (okMsg) toast(okMsg);
+      if (okMsg) {
+        toast(okMsg);
+      }
     } else if (failMsg) {
       toast(data.error || failMsg);
     }
     return data;
   }
 
-  const btn = (action, data, label, aria = "") =>
-    `<button type="button" class="preset-tag" data-action="${action}" ${data}${aria ? ` aria-label="${aria}"` : ""}>${label}</button>`;
-  const del = (action, id, aria) => btn(action, `data-dbid="${Number(id)}"`, "✕", aria);
-  const chat = id => btn("open-chat", `data-id="${E(safeId(id))}"`, "💬 Message");
-  const rows = (id, list, cols, empty) => {
-    byId(id).innerHTML = list.length ? list.join("") : `<tr><td colspan="${cols}" class="empty">${empty}</td></tr>`;
-  };
-  const card = (name, pillCls, pill, sub, actions) =>
-    `<article class="list-card"><div><strong>${E(name)}</strong> <span class="pill ${pillCls}">${pill}</span><p class="muted">${E(sub)}</p></div><div class="row-actions">${actions}</div></article>`;
-  const mapLink = id => `<a href="/map?venue=${E(encodeParam(id))}" class="preset-tag">📍 Show on Map</a>`;
+  function makeActionBtn(action, datasetExtra, label, aria = "") {
+    return domEl(
+      "button",
+      {
+        type: "button",
+        className: "preset-tag",
+        dataset: { action, ...datasetExtra },
+        "aria-label": aria || null
+      },
+      label
+    );
+  }
+
+  function makeDeleteBtn(action, dbId, aria) {
+    return makeActionBtn(action, { dbid: Number(dbId) }, "✕", aria);
+  }
+
+  function makeChatBtn(id) {
+    return makeActionBtn("open-chat", { id: safeId(id) }, "Message");
+  }
+
+  function makeMapLink(id) {
+    return domEl("a", { href: `/map?venue=${encodeParam(id)}`, className: "preset-tag" }, "Show on Map");
+  }
+
+  function makeListCard(name, pillCls, pillText, sub, actionNodes) {
+    return domEl(
+      "article",
+      { className: "list-card" },
+      domEl(
+        "div",
+        null,
+        domEl("strong", null, name),
+        " ",
+        domEl("span", { className: `pill ${pillCls}` }, pillText),
+        domEl("p", { className: "muted" }, sub)
+      ),
+      domEl("div", { className: "row-actions" }, ...actionNodes)
+    );
+  }
+
+  function setTableRows(tbodyId, rowNodes, colCount, emptyText) {
+    const tbody = byId(tbodyId);
+    if (!tbody) {
+      return;
+    }
+    if (rowNodes.length > 0) {
+      tbody.replaceChildren(...rowNodes);
+    } else {
+      tbody.replaceChildren(
+        domEl("tr", null, domEl("td", { colspan: colCount, className: "empty" }, emptyText))
+      );
+    }
+  }
 
   function setTab(tab) {
     app.activeTab = tab;
@@ -38,87 +91,196 @@
   }
 
   function syncPlaceholders() {
-    const lbp = byId("bCurrency").value === "LBP", r = lbp ? app.lbpRate : 1;
-    text("bEstLbl", lbp ? "Estimated (LBP ل.ل.)" : "Estimated ($ USD)");
-    text("bActLbl", lbp ? "Actual (LBP ل.ل.)" : "Actual ($ USD)");
+    const lbp = byId("bCurrency").value === "LBP";
+    const r = lbp ? app.lbpRate : 1;
+    setText("bEstLbl", lbp ? "Estimated (LBP ل.ل.)" : "Estimated ($ USD)");
+    setText("bActLbl", lbp ? "Actual (LBP ل.ل.)" : "Actual ($ USD)");
     byId("bEst").placeholder = String(2500 * r);
     byId("bAct").placeholder = String(2400 * r);
   }
 
-  // ---------- render ----------
   function render() {
     renderHeaderAccountSlot({ signOutRedirect: "/" });
     const w = currentWedding();
-    if (!w) return window.location.assign("/auth?next=/dashboard");
+    if (!w) {
+      window.location.assign("/auth?next=/dashboard");
+      return;
+    }
     byId("aiFab").classList.add("ready");
 
     const saved = (w.savedVenues || []).map(id => app.venues.find(v => v.id === id)).filter(Boolean);
-    const custom = w.customVenues || [], guests = w.guests || [], budget = w.budget || [];
-    const bookings = w.bookings || [], msgs = w.providerMessages || [];
+    const custom = w.customVenues || [];
+    const guests = w.guests || [];
+    const budget = w.budget || [];
+    const bookings = w.bookings || [];
+    const msgs = w.providerMessages || [];
     const attending = guests.filter(g => g.status === "attending");
     const seats = attending.reduce((s, g) => s + 1 + Number(g.plus || 0), 0);
     const spent = budget.reduce((s, b) => s + Number(b.act || 0), 0);
     const pct = Math.min(100, Math.round((spent / Math.max(1, w.budgetUsd)) * 100));
     const quota = `${w.chatCountToday}/${w.dailyAiLimit || 15}`;
 
-    text("coupleHeading", `${w.couple}'s Wedding Atelier`);
-    text("coupleMeta", `${w.date} · ${w.city}, Lebanon · Target Budget ${formatMoney(w.budgetUsd)}`);
-    text("aiQuota", `Daily Quota: ${quota} prompts used`);
+    setText("coupleHeading", `${w.couple}'s Wedding Atelier`);
+    setText("coupleMeta", `${w.date} · ${w.city}, Lebanon · Target Budget ${formatMoney(w.budgetUsd)}`);
+    setText("aiQuota", `Daily Quota: ${quota} prompts used`);
 
-    byId("kpiGrid").innerHTML = [
+    const kpis = [
       ["Shortlisted Venues", saved.length + custom.length, `${saved.length} directory · ${custom.length} custom`],
       ["Confirmed Seats", `${seats} Seats`, `${attending.length} attending of ${guests.length} households`],
       ["Actual vs. Target Budget", formatMoneyCompact(spent), `${pct}% of ${formatMoneyCompact(w.budgetUsd)} target`],
       ["Bookings & AI Concierge", `${bookings.length} Active`, `AI Concierge: ${quota} today`]
-    ].map(([l, v, s]) => `<article class="kpi-card"><span class="kpi-label">${E(l)}</span><div class="kpi-value">${E(String(v))}</div><p class="kpi-sub">${E(s)}</p></article>`).join("");
+    ];
+    byId("kpiGrid").replaceChildren(
+      ...kpis.map(([label, val, sub]) =>
+        domEl(
+          "article",
+          { className: "kpi-card" },
+          domEl("span", { className: "kpi-label" }, label),
+          domEl("div", { className: "kpi-value" }, String(val)),
+          domEl("p", { className: "kpi-sub" }, sub)
+        )
+      )
+    );
 
     // Shortlist
-    const savedHtml = saved.map(v => card(v.name, "pill-green", "Directory Estate",
-      `${v.region} · ${v.cap} · From ${formatMoney(v.usd)}`,
-      mapLink(v.id) + chat(v.id) + btn("remove-saved", `data-id="${E(safeId(v.id))}"`, "✕", "Remove venue")));
-    const customHtml = custom.map(c => card(c.name, "pill-amber", "Custom Venue · No Platform Contact",
-      `${c.town} ${hasCoords(c) ? `(${Number(c.lat).toFixed(4)}, ${Number(c.lon).toFixed(4)})` : ""} · ${c.notes}`,
-      mapLink(c.id) + del("remove-custom", c.dbId, "Delete custom venue")));
-    byId("shortlistBox").innerHTML = savedHtml.concat(customHtml).join("") ||
-      `<p class="empty">No saved estates yet. Browse the <a href="/map">map</a> or add a private property.</p>`;
+    const savedCards = saved.map(v =>
+      makeListCard(
+        v.name,
+        "pill-green",
+        "Directory Estate",
+        `${v.region} · ${v.cap} · From ${formatMoney(v.usd)}`,
+        [makeMapLink(v.id), makeChatBtn(v.id), makeActionBtn("remove-saved", { id: safeId(v.id) }, "✕", "Remove venue")]
+      )
+    );
+    const customCards = custom.map(c =>
+      makeListCard(
+        c.name,
+        "pill-amber",
+        "Custom Venue · No Platform Contact",
+        `${c.town} ${hasCoords(c) ? `(${Number(c.lat).toFixed(4)}, ${Number(c.lon).toFixed(4)})` : ""} · ${c.notes}`,
+        [makeMapLink(c.id), makeDeleteBtn("remove-custom", c.dbId, "Delete custom venue")]
+      )
+    );
+    const allShortlist = savedCards.concat(customCards);
+    if (allShortlist.length > 0) {
+      byId("shortlistBox").replaceChildren(...allShortlist);
+    } else {
+      byId("shortlistBox").replaceChildren(
+        domEl(
+          "p",
+          { className: "empty" },
+          "No saved estates yet. Browse the ",
+          domEl("a", { href: "/map" }, "map"),
+          " or add a private property."
+        )
+      );
+    }
 
     // Guests
-    text("rsvpStats", `${attending.length} attending households · ${seats} confirmed seats (${guests.length} invited)`);
+    setText("rsvpStats", `${attending.length} attending households · ${seats} confirmed seats (${guests.length} invited)`);
     const badge = byId("rsvpBadge");
     badge.className = `pill ${w.rsvpOpen ? "pill-green" : "pill-red"}`;
     badge.textContent = `/rsvp/${w.rsvpToken} · ${w.rsvpOpen ? "Open" : "Closed"}`;
-    text("rsvpToggle", w.rsvpOpen ? "🔒 Close RSVP Link" : "🔓 Re-Open RSVP Link");
+    setText("rsvpToggle", w.rsvpOpen ? "Close RSVP Link" : "Re-Open RSVP Link");
     byId("rsvpLink").href = `/rsvp/${encodeParam(w.rsvpToken)}`;
+
     const guestPill = { attending: "pill-green", declined: "pill-red" };
-    rows("guestRows", guests.map(g => `<tr>
-      <td><strong>${E(g.name)}</strong></td><td class="mono">${E(g.phone)}</td>
-      <td><span class="pill ${guestPill[g.status] || "pill-amber"}">${E(g.status)}</span></td>
-      <td>${g.status === "attending" ? 1 + Number(g.plus) : 0}</td><td>${E(g.diet)}</td>
-      <td>${del("delete-guest", g.id, "Remove guest")}</td></tr>`), 6, "No guests added yet.");
+    setTableRows(
+      "guestRows",
+      guests.map(g =>
+        domEl(
+          "tr",
+          null,
+          domEl("td", null, domEl("strong", null, g.name)),
+          domEl("td", { className: "mono" }, g.phone),
+          domEl("td", null, domEl("span", { className: `pill ${guestPill[g.status] || "pill-amber"}` }, g.status)),
+          domEl("td", null, String(g.status === "attending" ? 1 + Number(g.plus) : 0)),
+          domEl("td", null, g.diet),
+          domEl("td", null, makeDeleteBtn("delete-guest", g.id, "Remove guest"))
+        )
+      ),
+      6,
+      "No guests added yet."
+    );
 
     // Budget
-    text("budgetTotals", `${formatMoney(spent)} Actual / ${formatMoney(w.budgetUsd)} Target (${pct}%)`);
-    byId("meterFill").style.width = `${pct}%`;
+    setText("budgetTotals", `${formatMoney(spent)} Actual / ${formatMoney(w.budgetUsd)} Target (${pct}%)`);
+    byId("meterFill").style.setProperty("--meter-pct", `${pct}%`);
     byId("meter").setAttribute("aria-valuenow", String(pct));
-    text("thEst", `Est. (${app.currency})`);
-    text("thAct", `Actual (${app.currency})`);
-    rows("budgetRows", budget.map(b => `<tr>
-      <td>${E(b.cat)}</td><td><strong>${E(b.item)}</strong></td>
-      <td>${formatDualMoneyHtml(b.est)}</td><td>${formatDualMoneyHtml(b.act)}</td>
-      <td><button type="button" class="pill pill-btn ${b.stage === "Settled" ? "pill-green" : "pill-amber"}" data-action="cycle-budget" data-dbid="${Number(b.id)}" title="Click to cycle stage">${E(b.stage)} ↻</button></td>
-      <td>${del("delete-budget", b.id, "Delete expense line")}</td></tr>`), 6, "No expense or Raaboun lines yet.");
+    setText("thEst", `Est. (${app.currency})`);
+    setText("thAct", `Actual (${app.currency})`);
+
+    setTableRows(
+      "budgetRows",
+      budget.map(b =>
+        domEl(
+          "tr",
+          null,
+          domEl("td", null, b.cat),
+          domEl("td", null, domEl("strong", null, b.item)),
+          domEl("td", null, formatDualMoneyNode(b.est)),
+          domEl("td", null, formatDualMoneyNode(b.act)),
+          domEl(
+            "td",
+            null,
+            domEl(
+              "button",
+              {
+                type: "button",
+                className: `pill pill-btn ${b.stage === "Settled" ? "pill-green" : "pill-amber"}`,
+                dataset: { action: "cycle-budget", dbid: Number(b.id) },
+                title: "Click to cycle stage"
+              },
+              `${b.stage} ↻`
+            )
+          ),
+          domEl("td", null, makeDeleteBtn("delete-budget", b.id, "Delete expense line"))
+        )
+      ),
+      6,
+      "No expense or Raaboun lines yet."
+    );
 
     // Bookings
-    text("thBk", `Est. (${app.currency})`);
-    text("provEstLbl", isLbp() ? "Estimated Quote (LBP ل.ل.)" : "Estimated Quote ($ USD)");
-    const statusOpts = bk => ["requested", "contacted", "confirmed", "cancelled"]
-      .map(s => `<option value="${s}" ${bk.status === s ? "selected" : ""}>${s}</option>`).join("");
-    rows("bookingRows", bookings.map(bk => `<tr>
-      <td>${E(bk.type)}</td><td><strong>${E(bk.name)}</strong></td><td>${E(bk.date)}</td>
-      <td>${formatDualMoneyHtml(bk.usd)}</td>
-      <td>${bk.isCustomProvider ? `<span class="pill pill-amber">Custom</span>` : chat(bk.providerCode)}</td>
-      <td><select class="status-select" data-action="booking-status" data-dbid="${Number(bk.id)}" aria-label="Status for ${E(bk.name)}">${statusOpts(bk)}</select></td>
-      <td>${del("delete-booking", bk.id, "Remove booking")}</td></tr>`), 7, "No venue or vendor bookings yet.");
+    setText("thBk", `Est. (${app.currency})`);
+    setText("provEstLbl", isLbp() ? "Estimated Quote (LBP ل.ل.)" : "Estimated Quote ($ USD)");
+
+    setTableRows(
+      "bookingRows",
+      bookings.map(bk => {
+        const statusSelect = domEl(
+          "select",
+          {
+            className: "status-select",
+            name: `booking_status_${Number(bk.id)}`,
+            dataset: { action: "booking-status", dbid: Number(bk.id) },
+            "aria-label": `Status for ${bk.name}`
+          },
+          ...["requested", "contacted", "confirmed", "cancelled"].map(s =>
+            domEl("option", { value: s, selected: bk.status === s }, s)
+          )
+        );
+        return domEl(
+          "tr",
+          null,
+          domEl("td", null, bk.type),
+          domEl("td", null, domEl("strong", null, bk.name)),
+          domEl("td", null, bk.date),
+          domEl("td", null, formatDualMoneyNode(bk.usd)),
+          domEl(
+            "td",
+            null,
+            bk.isCustomProvider
+              ? domEl("span", { className: "pill pill-amber" }, "Custom")
+              : makeChatBtn(bk.providerCode)
+          ),
+          domEl("td", null, statusSelect),
+          domEl("td", null, makeDeleteBtn("delete-booking", bk.id, "Remove booking"))
+        );
+      }),
+      7,
+      "No venue or vendor bookings yet."
+    );
 
     // Messages
     const desk = [
@@ -130,78 +292,167 @@
         desk.push({ id: m.providerCode, name: m.providerName, sub: "3a2belkon Venue Desk" });
       }
     });
-    byId("roster").innerHTML = desk.map(d => {
-      const n = msgs.filter(m => m.providerCode === d.id).length;
-      return `<li><button type="button" class="roster-btn ${provider === d.id ? "active" : ""}" data-action="select-provider" data-id="${E(safeId(d.id))}">
-        <span><strong>${E(d.name)}</strong><small>${E(d.sub)}</small></span>
-        <span class="pill ${n ? "pill-green" : "pill-amber"}">${n} msg</span></button></li>`;
-    }).join("");
+
+    byId("roster").replaceChildren(
+      ...desk.map(d => {
+        const n = msgs.filter(m => m.providerCode === d.id).length;
+        return domEl(
+          "li",
+          null,
+          domEl(
+            "button",
+            {
+              type: "button",
+              className: `roster-btn ${provider === d.id ? "active" : ""}`,
+              dataset: { action: "select-provider", id: safeId(d.id) }
+            },
+            domEl("span", null, domEl("strong", null, d.name), domEl("small", null, d.sub)),
+            domEl("span", { className: `pill ${n ? "pill-green" : "pill-amber"}` }, `${n} msg`)
+          )
+        );
+      })
+    );
 
     const current = desk.find(d => d.id === provider) || desk[0];
     if (current) {
       provider = current.id;
-      text("threadTitle", current.name);
+      setText("threadTitle", current.name);
       const thread = msgs.filter(m => m.providerCode === current.id);
       const log = byId("thread");
-      log.innerHTML = thread.map(m => {
-        const me = m.sender === "couple";
-        return `<div class="msg ${me ? "me" : "them"}">${E(m.body)}<small>${me ? "You" : E(m.providerName)} · ${E(m.sentAt)}</small></div>`;
-      }).join("") || `<p class="muted">No messages with ${E(current.name)} yet. All communication stays inside 3a2belkon.</p>`;
+      if (thread.length > 0) {
+        log.replaceChildren(
+          ...thread.map(m => {
+            const me = m.sender === "couple";
+            return domEl(
+              "div",
+              { className: `msg ${me ? "me" : "them"}` },
+              m.body,
+              domEl("small", null, `${me ? "You" : m.providerName} · ${m.sentAt}`)
+            );
+          })
+        );
+      } else {
+        log.replaceChildren(
+          domEl("p", { className: "muted" }, `No messages with ${current.name} yet. All communication stays inside 3a2belkon.`)
+        );
+      }
       log.scrollTop = log.scrollHeight;
     }
   }
 
-  // ---------- AI concierge ----------
   function bubble(t, variant = "") {
-    const log = byId("aiLog"), p = document.createElement("p");
-    p.className = `bubble ${variant}`;
-    p.textContent = t;
+    const log = byId("aiLog");
+    const p = domEl("p", { className: `bubble ${variant}`.trim() }, t);
     log.appendChild(p);
     log.scrollTop = log.scrollHeight;
   }
 
   async function sendAi() {
-    const inp = byId("aiInput"), prompt = inp.value.trim();
-    if (!prompt) return;
+    const inp = byId("aiInput");
+    const prompt = inp.value.trim();
+    if (!prompt) {
+      return;
+    }
     const { data } = await apiPost("/chat", { prompt });
     const w = currentWedding();
-    if (w && typeof data.chatCountToday === "number") { w.chatCountToday = data.chatCountToday; render(); }
-    if (!data.ok) return bubble(data.error || "Could not process prompt.", data.piiBlocked ? "warn" : "error");
+    if (w && typeof data.chatCountToday === "number") {
+      w.chatCountToday = data.chatCountToday;
+      render();
+    }
+    if (!data.ok) {
+      bubble(data.error || "Could not process prompt.", data.piiBlocked ? "warn" : "error");
+      return;
+    }
     bubble(prompt, "user");
     inp.value = "";
     bubble(data.reply);
   }
 
-  // ---------- forms (keyed by data-form) ----------
   const vals = f => Object.fromEntries([...new FormData(f)].map(([k, v]) => [k, String(v).trim()]));
   const forms = {
-    venue: f => { const v = vals(f); return act("/shortlist/custom", { name: v.name, town: v.town, notes: v.notes || "Private family property" }, "Custom venue added to your shortlist.", "Could not save custom venue."); },
-    guest: f => { const v = vals(f); return act("/guests/add", { name: v.name, phone: v.phone, status: v.status, plus_ones: Number(v.plus_ones) || 0, dietary_notes: v.dietary_notes || "None" }, `Added ${v.name} to your guest list.`, "Could not add guest."); },
-    budget: f => { const v = vals(f); return act("/budget/add", { category: v.category, currency: v.currency, title: v.title, estimated: Number(v.est) || 0, actual: Number(v.act) || 0, stage: v.stage }, "Expense line saved.", "Could not save expense."); },
-    provider: f => { const v = vals(f); return act("/bookings/custom-provider", { name: v.name, category: v.category || "Custom Vendor", estimated_amount: Number(v.est) || 0, currency: app.currency }, `Added custom provider "${v.name}".`, "Could not save custom provider."); },
+    venue: f => {
+      const v = vals(f);
+      return act(
+        "/shortlist/custom",
+        { name: v.name, town: v.town, notes: v.notes || "Private family property" },
+        "Custom venue added to your shortlist.",
+        "Could not save custom venue."
+      );
+    },
+    guest: f => {
+      const v = vals(f);
+      return act(
+        "/guests/add",
+        { name: v.name, phone: v.phone, status: v.status, plus_ones: Number(v.plus_ones) || 0, dietary_notes: v.dietary_notes || "None" },
+        `Added ${v.name} to your guest list.`,
+        "Could not add guest."
+      );
+    },
+    budget: f => {
+      const v = vals(f);
+      return act(
+        "/budget/add",
+        { category: v.category, currency: v.currency, title: v.title, estimated: Number(v.est) || 0, actual: Number(v.act) || 0, stage: v.stage },
+        "Expense line saved.",
+        "Could not save expense."
+      );
+    },
+    provider: f => {
+      const v = vals(f);
+      return act(
+        "/bookings/custom-provider",
+        { name: v.name, category: v.category || "Custom Vendor", estimated_amount: Number(v.est) || 0, currency: app.currency },
+        `Added custom provider "${v.name}".`,
+        "Could not save custom provider."
+      );
+    },
     message: async f => {
       const message = vals(f).message;
-      if (!message) return;
+      if (!message) {
+        return null;
+      }
       const v = app.venues.find(x => x.id === provider);
-      const d = await act("/messages/provider", { provider_code: provider, target_name: v ? v.name : "", target_city: v ? v.region : "Lebanon", message }, null, "Could not send message.");
-      if (d.ok) toast(`Message sent to ${d.providerName} on 3a2belkon!`);
+      const d = await act(
+        "/messages/provider",
+        { provider_code: provider, target_name: v ? v.name : "", target_city: v ? v.region : "Lebanon", message },
+        null,
+        "Could not send message."
+      );
+      if (d && d.ok) {
+        toast(`Message sent to ${d.providerName} on 3a2belkon!`);
+      }
       return d;
     },
-    ai: () => { sendAi(); }
+    ai: async () => {
+      await sendAi();
+      return null;
+    }
   };
 
   document.addEventListener("submit", async e => {
-    const name = e.target.dataset.form;
-    if (!forms[name]) return;
+    const form = e.target;
+    if (!(form instanceof HTMLFormElement)) {
+      return;
+    }
+    const name = form.dataset.form;
+    if (!name || !forms[name]) {
+      return;
+    }
     e.preventDefault();
-    const d = await forms[name](e.target);
+    if (!form.checkValidity()) {
+      form.reportValidity();
+      return;
+    }
+    const d = await forms[name](form);
     if (d && d.ok) {
-      e.target.reset();
-      if (name === "budget") { byId("bCurrency").value = app.currency; syncPlaceholders(); }
+      form.reset();
+      if (name === "budget") {
+        byId("bCurrency").value = app.currency;
+        syncPlaceholders();
+      }
     }
   });
 
-  // ---------- clicks ----------
   const POSTS = {
     "remove-custom": id => `/shortlist/${id}/delete`,
     "delete-guest": id => `/guests/${id}/delete`,
@@ -212,17 +463,33 @@
 
   document.addEventListener("click", e => {
     const t = e.target.closest("[data-action]");
-    if (!t || t.tagName === "SELECT") return;
+    if (!t || t.tagName === "SELECT") {
+      return;
+    }
     const { action, id = "", dbid } = t.dataset;
-    if (POSTS[action]) return act(POSTS[action](dbid));
-    if (action === "remove-saved") return act("/shortlist/toggle", { venue_code: id });
-    if (action === "toggle-rsvp") return act("/wedding/rsvp-toggle", {}, "RSVP link updated.");
-    if (action === "rotate-rsvp") return act("/wedding/rsvp-rotate", {}, "Invitation link regenerated.");
-    if (action === "select-provider") { provider = id; render(); }
-    else if (action === "open-chat" && id) {
+    if (POSTS[action]) {
+      act(POSTS[action](dbid));
+      return;
+    }
+    if (action === "remove-saved") {
+      act("/shortlist/toggle", { venue_code: id });
+      return;
+    }
+    if (action === "toggle-rsvp") {
+      act("/wedding/rsvp-toggle", {}, "RSVP link updated.");
+      return;
+    }
+    if (action === "rotate-rsvp") {
+      act("/wedding/rsvp-rotate", {}, "Invitation link regenerated.");
+      return;
+    }
+    if (action === "select-provider") {
+      provider = id;
+      render();
+    } else if (action === "open-chat" && id) {
       provider = id;
       setTab("messages");
-      history.pushState(null, "", "/dashboard?tab=messages");
+      window.history.pushState(null, "", "/dashboard?tab=messages");
       render();
       byId("msgInput").focus();
     } else if (action === "toggle-ai") {
@@ -237,27 +504,48 @@
     const t = e.target;
     if (t.id === "lbpRate") {
       const rate = Number(t.value);
-      if (rate < 1000) return;
+      if (rate < 1000) {
+        return;
+      }
       const { data } = await apiPost("/preferences/currency", { currency: app.currency, lbp_rate: rate });
-      if (data.ok) { app.lbpRate = data.lbpRate; render(); toast(`Updated exchange rate: 1 USD = ${app.lbpRate.toLocaleString()} LBP`); }
-    } else if (t.dataset.action === "booking-status") {
-      const d = await act(`/bookings/${t.dataset.dbid}/status`, { status: t.value }, `Updated booking status to "${t.value}".`, "Could not update booking status.");
-      if (!d.ok) render();
+      if (data.ok) {
+        app.lbpRate = data.lbpRate;
+        render();
+        toast(`Updated exchange rate: 1 USD = ${app.lbpRate.toLocaleString()} LBP`);
+      }
+    } else if (t.dataset && t.dataset.action === "booking-status") {
+      const d = await act(
+        `/bookings/${t.dataset.dbid}/status`,
+        { status: t.value },
+        `Updated booking status to "${t.value}".`,
+        "Could not update booking status."
+      );
+      if (!d.ok) {
+        render();
+      }
     } else if (t.id === "bCurrency") {
       syncPlaceholders();
     }
   });
 
-  window.pageHandlesCurrency = true;   // utils.js: the dashboard switches currency itself (no reload)
-  document.querySelectorAll(".curr-btn").forEach(b => b.addEventListener("click", async () => {
-    const { data } = await apiPost("/preferences/currency", { currency: b.dataset.curr });
-    if (!data.ok) return;
-    app.currency = data.currency;
-    byId("bCurrency").value = app.currency;
-    syncPlaceholders();
-    render();
-    toast(isLbp() ? `Switched display to Lebanese Pounds (1 USD = ${app.lbpRate.toLocaleString()} LBP)` : "Switched display to US Dollars ($ USD)");
-  }));
+  window.pageHandlesCurrency = true;
+  document.querySelectorAll(".curr-btn").forEach(b =>
+    b.addEventListener("click", async () => {
+      const { data } = await apiPost("/preferences/currency", { currency: b.dataset.curr });
+      if (!data.ok) {
+        return;
+      }
+      app.currency = data.currency;
+      byId("bCurrency").value = app.currency;
+      syncPlaceholders();
+      render();
+      toast(
+        isLbp()
+          ? `Switched display to Lebanese Pounds (1 USD = ${app.lbpRate.toLocaleString()} LBP)`
+          : "Switched display to US Dollars ($ USD)"
+      );
+    })
+  );
 
   byId("lbpRate").value = String(app.lbpRate);
   setTab(app.activeTab);
