@@ -12,7 +12,7 @@ Compatible out of the box with:
   - Render Web Service (gunicorn app:app) + Render PostgreSQL (DATABASE_URL)
   - Local development (flask run / python app.py) with SQLite fallback (app.db)
 """
-from datetime import timedelta
+from datetime import date, timedelta
 import os
 
 from dotenv import load_dotenv
@@ -25,9 +25,12 @@ from sqlalchemy import inspect, text
 
 from blueprints import ALL_BLUEPRINTS
 from helpers import (
+    DAILY_AI_LIMIT,
     get_color_scheme_pref,
     get_csrf_token,
     get_currency_prefs,
+    get_guest_ai_used_today,
+    get_guest_daily_ai_limit,
     init_oauth,
     limiter,
     wants_json,
@@ -161,12 +164,25 @@ def create_app(test_config=None):
     @flask_app.context_processor
     def inject_globals():
         curr, rate = get_currency_prefs()
+        user = getattr(g, "user", None)
+        today = date.today()
+        if user and user.wedding:
+            ai_used = int(user.chat_count_today or 0) if user.chat_quota_date == today else 0
+            ai_limit = DAILY_AI_LIMIT
+            ai_is_guest = False
+        else:
+            ai_used = get_guest_ai_used_today(today)
+            ai_limit = get_guest_daily_ai_limit()
+            ai_is_guest = True
         return {
-            "current_user": getattr(g, "user", None),
+            "current_user": user,
             "csrf_token": get_csrf_token(),
             "active_currency": curr,
             "active_lbp_rate": rate,
             "color_scheme_meta": get_color_scheme_pref(),
+            "ai_quota_used": ai_used,
+            "ai_quota_limit": ai_limit,
+            "ai_is_guest": ai_is_guest,
         }
 
     @flask_app.errorhandler(403)

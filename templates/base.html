@@ -170,6 +170,47 @@
   </footer>
   {% endblock %}
 
+  {% block ai_concierge %}
+  {% if request.endpoint in ('public.home', 'public.venues_map', 'public.venues_directory', 'public.services_directory', 'planning.couple_dashboard', 'auth.profile_page') %}
+  <button type="button" class="concierge-fab ready" id="aiFab" data-action="toggle-ai" aria-controls="aiDrawer" aria-expanded="false">Ask <span class="lx-brand-name">3a2belkon</span> AI</button>
+
+  <aside
+    class="concierge-drawer"
+    id="aiDrawer"
+    aria-labelledby="aiConciergeHeading"
+    data-ai-used="{{ ai_quota_used | default(0) }}"
+    data-ai-limit="{{ ai_quota_limit | default(5) }}"
+    data-ai-guest="{{ '1' if ai_is_guest | default(true) else '0' }}"
+  >
+    <header class="concierge-top">
+      <div>
+        <h2 class="concierge-title" id="aiConciergeHeading"><span class="lx-brand-name">3a2belkon</span> AI Concierge</h2>
+        <p id="aiQuota">{% if ai_is_guest | default(true) %}Guest Quota: {{ ai_quota_used | default(0) }}/{{ ai_quota_limit | default(5) }} prompts today{% else %}Daily Quota: {{ ai_quota_used | default(0) }}/{{ ai_quota_limit | default(15) }} prompts used{% endif %}</p>
+      </div>
+      <button type="button" data-action="toggle-ai" aria-label="Close AI concierge">&times;</button>
+    </header>
+    <div class="chat-log" id="aiLog" role="log" aria-live="polite">
+      <p class="bubble">Mabrouk! Ask about Lebanese venues, Raaboun deposits, USD vs LBP budgeting, or contracted Traiteurs, Photographers &amp; Zaffe troupes.</p>
+    </div>
+    <div class="concierge-presets">
+      <button type="button" class="preset-tag" data-action="ai-preset" data-prompt="How do Raaboun deposits work in Lebanon?">Raaboun?</button>
+      <button type="button" class="preset-tag" data-action="ai-preset" data-prompt="Should we pay vendors in USD or LBP?">USD vs LBP?</button>
+      <button type="button" class="preset-tag" data-action="ai-preset" data-prompt="Recommend coastal venues in Byblos or Batroun">Byblos &amp; Batroun?</button>
+    </div>
+    <p class="concierge-privacy" id="aiPrivacyNotice">Privacy notice: Do not enter guest names or phone numbers in AI prompts.</p>
+    <form method="post" action="{{ url_for('chat.ai_chat') }}" id="aiConciergeForm">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <fieldset class="form-fieldset-clean concierge-form-row">
+        <legend class="sr-only">Ask the AI wedding concierge</legend>
+        <label for="aiInput" class="sr-only">Question</label>
+        <input type="text" id="aiInput" name="prompt" maxlength="300" aria-describedby="aiPrivacyNotice" placeholder="Ask a wedding planning question..." required>
+        <button type="submit" class="btn-cedar">Ask</button>
+      </fieldset>
+    </form>
+  </aside>
+  {% endif %}
+  {% endblock %}
+
   {% block toast %}
   <output class="toast" id="toastEl" role="status" aria-live="polite"></output>
   {% endblock %}

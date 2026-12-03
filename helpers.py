@@ -5,6 +5,7 @@ serialization helpers for 3a2belkon's modular Flask Blueprints.
 from datetime import date
 from functools import wraps
 import glob
+import hashlib
 import hmac
 import json
 import os
@@ -19,6 +20,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.exc import SQLAlchemyError
 
 from models import (
+    GuestAiUsage,
     ServiceProvider,
     User,
     VenueCatalog,
@@ -27,6 +29,7 @@ from models import (
 )
 
 DAILY_AI_LIMIT = 15
+GUEST_DAILY_AI_LIMIT = int(os.environ.get("GUEST_DAILY_AI_LIMIT", "5"))
 GLOBAL_DAILY_AI_LIMIT = int(os.environ.get("GLOBAL_DAILY_AI_LIMIT", "200"))
 MAX_GUESTS_PER_WEDDING = 500
 
@@ -35,17 +38,85 @@ def get_max_guests_per_wedding():
     return int(current_app.config.get("MAX_GUESTS_PER_WEDDING", MAX_GUESTS_PER_WEDDING))
 
 
+def get_guest_daily_ai_limit():
+    return int(current_app.config.get("GUEST_DAILY_AI_LIMIT", GUEST_DAILY_AI_LIMIT))
+
+
 def get_global_daily_ai_limit():
     return int(current_app.config.get("GLOBAL_DAILY_AI_LIMIT", GLOBAL_DAILY_AI_LIMIT))
 
 
+def _client_ip_for_quota():
+    if os.environ.get("RENDER"):
+        xff = request.headers.get("X-Forwarded-For", "")
+        if xff:
+            first_ip = xff.split(",")[0].strip()
+            if first_ip:
+                return first_ip
+    return str(request.remote_addr or "127.0.0.1").strip()
+
+
+def _guest_visitor_keys(create_session_token=False):
+    secret = str(current_app.secret_key or "3a2belkon-guest-quota").encode("utf-8")
+    client_ip = _client_ip_for_quota()
+    ip_digest = hmac.new(secret, client_ip.encode("utf-8"), hashlib.sha256).hexdigest()[:40]
+    keys = [f"ip:{ip_digest}"]
+
+    guest_id = str(session.get("guest_ai_id") or "").strip()
+    if len(guest_id) != 32:
+        guest_id = ""
+    if not guest_id and create_session_token:
+        guest_id = secrets.token_hex(16)
+        session["guest_ai_id"] = guest_id
+        session.permanent = True
+    if guest_id:
+        sess_digest = hmac.new(secret, guest_id.encode("utf-8"), hashlib.sha256).hexdigest()[:40]
+        keys.append(f"sess:{sess_digest}")
+    return keys
+
+
+def get_guest_ai_used_today(today=None):
+    target_day = today or date.today()
+    keys = _guest_visitor_keys(create_session_token=False)
+    rows = GuestAiUsage.query.filter(
+        GuestAiUsage.quota_date == target_day,
+        GuestAiUsage.visitor_key.in_(keys),
+    ).all()
+    return max((int(r.chat_count or 0) for r in rows), default=0)
+
+
+def increment_guest_ai_usage(today=None):
+    target_day = today or date.today()
+    GuestAiUsage.query.filter(GuestAiUsage.quota_date < target_day).delete(synchronize_session=False)
+    keys = _guest_visitor_keys(create_session_token=True)
+    rows = {
+        r.visitor_key: r
+        for r in GuestAiUsage.query.filter(
+            GuestAiUsage.quota_date == target_day,
+            GuestAiUsage.visitor_key.in_(keys),
+        ).all()
+    }
+    next_count = max((int(r.chat_count or 0) for r in rows.values()), default=0) + 1
+    for key in keys:
+        if key in rows:
+            rows[key].chat_count = next_count
+        else:
+            db.session.add(GuestAiUsage(visitor_key=key, quota_date=target_day, chat_count=next_count))
+    return next_count
+
+
 def get_global_ai_used_today(today):
-    total = (
+    user_total = (
         db.session.query(func.coalesce(func.sum(User.chat_count_today), 0))
         .filter(User.chat_quota_date == today)
         .scalar()
     )
-    return int(total or 0)
+    guest_total = (
+        db.session.query(func.coalesce(func.sum(GuestAiUsage.chat_count), 0))
+        .filter(GuestAiUsage.quota_date == today, GuestAiUsage.visitor_key.like("ip:%"))
+        .scalar()
+    )
+    return int(user_total or 0) + int(guest_total or 0)
 
 oauth = OAuth()
 limiter = Limiter(
@@ -160,6 +231,7 @@ def establish_authenticated_session(user, currency=None):
     """
     curr, rate = get_currency_prefs()
     scheme = get_color_scheme_pref()
+    guest_id = str(session.get("guest_ai_id") or "").strip()
     session.clear()
     session.permanent = True
     session["user_id"] = user.id
@@ -167,6 +239,8 @@ def establish_authenticated_session(user, currency=None):
     session["lbp_rate"] = rate
     if scheme in ("light", "dark"):
         session["color_scheme"] = scheme
+    if len(guest_id) == 32:
+        session["guest_ai_id"] = guest_id
     session["_csrf_token"] = secrets.token_urlsafe(32)
     g.user = user
 

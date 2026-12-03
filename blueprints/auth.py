@@ -420,6 +420,7 @@ def logout():
     verify_csrf()
     curr, rate = get_currency_prefs()
     scheme = get_color_scheme_pref()
+    guest_id = str(session.get("guest_ai_id") or "").strip()
     payload = request.get_json(silent=True) if request.is_json else request.form
     dest = _safe_internal_next((payload or {}).get("next", ""), default="/")
     session.clear()
@@ -427,6 +428,8 @@ def logout():
     session["lbp_rate"] = rate
     if scheme in ("light", "dark"):
         session["color_scheme"] = scheme
+    if len(guest_id) == 32:
+        session["guest_ai_id"] = guest_id
     if wants_json():
         return jsonify({"ok": True, "redirectUrl": dest, "csrfToken": get_csrf_token()})
     return redirect(dest)

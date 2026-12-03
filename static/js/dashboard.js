@@ -137,7 +137,10 @@
       window.location.assign("/auth?next=/dashboard");
       return;
     }
-    byId("aiFab").classList.add("ready");
+    const fab = byId("aiFab");
+    if (fab) {
+      fab.classList.add("ready");
+    }
 
     const saved = (w.savedVenues || []).map(id => app.venues.find(v => v.id === id)).filter(Boolean);
     const custom = w.customVenues || [];
@@ -413,185 +416,14 @@
     }
   }
 
-  const DASHBOARD_TAB_LABELS = {
-    shortlist: "Venue Shortlist",
-    guests: "Guest List & RSVP",
-    budget: "Budget Tracker",
-    bookings: "Bookings",
-    messages: "Vendor Messages"
-  };
-
-  function normalizeChatHref(rawUrl) {
-    const trimmed = String(rawUrl || "").trim();
-    if (!trimmed) {
-      return { href: "#", external: false };
-    }
-    if (trimmed.startsWith("/")) {
-      return { href: safeInternalPath(trimmed, "#"), external: false };
-    }
-    try {
-      const parsed = new URL(trimmed, window.location.origin);
-      const isSameApp =
-        parsed.origin === window.location.origin ||
-        parsed.hostname.endsWith(".onrender.com") ||
-        parsed.hostname === "127.0.0.1" ||
-        parsed.hostname === "localhost";
-      if (isSameApp) {
-        const rel = `${parsed.pathname || "/"}${parsed.search || ""}${parsed.hash || ""}`;
-        return { href: safeInternalPath(rel, "#"), external: false };
-      }
-      return { href: safeUrl(trimmed), external: true };
-    } catch (_err) {
-      return { href: "#", external: false };
-    }
-  }
-
-  function friendlyChatLabel(href, explicitLabel = "") {
-    const cleaned = String(explicitLabel || "").trim().replace(/^`+|`+$/g, "");
-    if (cleaned && !/^https?:\/\//i.test(cleaned) && !cleaned.startsWith("/")) {
-      return cleaned;
-    }
-    try {
-      const parsed = new URL(href, window.location.origin);
-      if (parsed.pathname === "/map") {
-        const vCode = parsed.searchParams.get("venue");
-        if (vCode) {
-          const matched = app.venues.find(v => v.id === vCode);
-          return matched ? matched.name : "View Venue on Map";
-        }
-        return "Venues Map";
-      }
-      if (parsed.pathname === "/dashboard") {
-        const tab = parsed.searchParams.get("tab") || "";
-        return DASHBOARD_TAB_LABELS[tab] || "Couple Dashboard";
-      }
-      if (parsed.pathname === "/venues") {
-        return "Venues Directory";
-      }
-      if (parsed.pathname === "/services") {
-        return "Vendors Directory";
-      }
-      if (parsed.pathname === "/profile") {
-        return "My Profile";
-      }
-      if (parsed.pathname === "/onboarding") {
-        return "Wedding Setup";
-      }
-      if (parsed.pathname === "/auth") {
-        return "Account Sign In";
-      }
-      if (parsed.pathname.startsWith("/rsvp/")) {
-        return "Guest RSVP Page";
-      }
-      if (parsed.pathname === "/") {
-        return "3a2belkon Home";
-      }
-      if (parsed.origin !== window.location.origin && parsed.hostname) {
-        return parsed.hostname.replace(/^www\./i, "");
-      }
-    } catch (_err) {
-      // Fall through to default label
-    }
-    return "Open Link";
-  }
-
-  function buildChatLinkNode(rawUrl, explicitLabel = "") {
-    const { href, external } = normalizeChatHref(rawUrl);
-    if (href === "#") {
-      return explicitLabel || rawUrl;
-    }
-    const label = friendlyChatLabel(href, explicitLabel);
-    const attrs = { href, className: "chat-link" };
-    if (external) {
-      attrs.target = "_blank";
-      attrs.rel = "noopener noreferrer";
-    }
-    return domEl("a", attrs, label);
-  }
-
-  function parseChatLineNodes(line) {
-    const nodes = [];
-    const tokenRe = /\[([^\]]+)\]\s*\((https?:\/\/[^\s)]+|\/[^\s)]*)\)|\*\*([^*\n]+)\*\*|`?((?:https?:\/\/|\/(?:map|dashboard|venues|services|profile|rsvp|onboarding)\b)[^\s`<>"]*)`?/g;
-    let lastIdx = 0;
-    let match = tokenRe.exec(line);
-    while (match !== null) {
-      const fullMatch = match[0];
-      const startIdx = match.index;
-      if (startIdx > lastIdx) {
-        nodes.push(line.slice(lastIdx, startIdx));
-      }
-      if (match[1] !== undefined && match[2] !== undefined) {
-        nodes.push(buildChatLinkNode(match[2], match[1]));
-      } else if (match[3] !== undefined) {
-        nodes.push(domEl("strong", null, match[3]));
-      } else if (match[4] !== undefined) {
-        const prevChar = startIdx > 0 ? line[startIdx - 1] : "";
-        const startsBareSlash = match[4].startsWith("/");
-        if (startsBareSlash && /[A-Za-z0-9]/.test(prevChar)) {
-          nodes.push(fullMatch);
-        } else {
-          let cleanRaw = match[4];
-          let trailing = "";
-          while (/[.,;:!?)]$/.test(cleanRaw)) {
-            trailing = cleanRaw.slice(-1) + trailing;
-            cleanRaw = cleanRaw.slice(0, -1);
-          }
-          nodes.push(buildChatLinkNode(cleanRaw, ""));
-          if (trailing) {
-            nodes.push(trailing);
-          }
-        }
-      }
-      lastIdx = startIdx + fullMatch.length;
-      match = tokenRe.exec(line);
-    }
-    if (lastIdx < line.length) {
-      nodes.push(line.slice(lastIdx));
-    }
-    return nodes;
-  }
-
-  function renderRichChatNodes(rawText) {
-    const normalized = String(rawText || "").replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n");
-    const lines = normalized.split("\n");
-    const children = [];
-    for (let i = 0; i < lines.length; i += 1) {
-      if (i > 0) {
-        children.push(domEl("br"));
-      }
-      children.push(...parseChatLineNodes(lines[i]));
-    }
-    return children;
-  }
-
-  function bubble(t, variant = "") {
-    const log = byId("aiLog");
-    const content = variant === "user" ? [String(t || "")] : renderRichChatNodes(t);
-    const p = domEl("p", { className: `bubble ${variant}`.trim() }, ...content);
-    log.appendChild(p);
-    log.scrollTop = log.scrollHeight;
-  }
-
-  async function sendAi() {
-    const inp = byId("aiInput");
-    const prompt = inp.value.trim();
-    if (!prompt) {
-      return;
-    }
-    const { data } = await apiPost("/chat", { prompt });
+  document.addEventListener("concierge:usage", e => {
+    const detail = e.detail || {};
     const w = currentWedding();
-    if (w && typeof data.chatCountToday === "number") {
-      w.chatCountToday = data.chatCountToday;
+    if (w && !detail.isGuest && typeof detail.chatCountToday === "number") {
+      w.chatCountToday = detail.chatCountToday;
       render();
     }
-    if (!data.ok) {
-      bubble(data.error || "Could not process prompt.", data.piiBlocked ? "warn" : "error");
-      return;
-    }
-    bubble(prompt, "user");
-    inp.value = "";
-    bubble(data.reply);
-  }
+  });
 
   function syncBudgetEditCurrencyLabels() {
     const currEl = byId("beCurrency");
@@ -776,10 +608,6 @@
         toast(`Message sent to ${d.providerName} on 3a2belkon!`);
       }
       return d;
-    },
-    ai: async () => {
-      await sendAi();
-      return null;
     }
   };
 
@@ -888,11 +716,6 @@
       window.history.pushState(null, "", "/dashboard?tab=messages");
       render();
       byId("msgInput").focus();
-    } else if (action === "toggle-ai") {
-      byId("aiFab").setAttribute("aria-expanded", String(byId("aiDrawer").classList.toggle("open")));
-    } else if (action === "ai-preset") {
-      byId("aiInput").value = t.dataset.prompt || "";
-      sendAi();
     }
   });
 

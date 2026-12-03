@@ -90,16 +90,24 @@ def build_site_context_block(site_url, venues_data, providers_data, couple_summa
     ]
 
     # Sent to Gemini: no couple names, emails or RSVP token (the token lets anyone RSVP).
-    budget_val = float(couple_summary.get("budgetUsd") or 0)
-    budget_str = f"${int(budget_val):,} USD" if budget_val > 0 else "TBD (not set yet)"
-    couple_line = (
-        f"Logged-in couple's wedding date: {couple_summary['date']} | "
-        f"Region: {couple_summary['city']} | Target budget: {budget_str} | "
-        f"Actual logged: ${int(couple_summary['spentUsd']):,} USD | "
-        f"Shortlisted venues: {', '.join(couple_summary['shortlistedNames']) or 'None yet'} | "
-        f"Attending seats: {couple_summary['attendingSeats']} | "
-        f"Guest RSVP tab: [Guest List & RSVP](/dashboard?tab=guests)"
-    )
+    if couple_summary:
+        budget_val = float(couple_summary.get("budgetUsd") or 0)
+        budget_str = f"${int(budget_val):,} USD" if budget_val > 0 else "TBD (not set yet)"
+        couple_line = (
+            f"Logged-in couple's wedding date: {couple_summary['date']} | "
+            f"Region: {couple_summary['city']} | Target budget: {budget_str} | "
+            f"Actual logged: ${int(couple_summary['spentUsd']):,} USD | "
+            f"Shortlisted venues: {', '.join(couple_summary['shortlistedNames']) or 'None yet'} | "
+            f"Attending seats: {couple_summary['attendingSeats']} | "
+            f"Guest RSVP tab: [Guest List & RSVP](/dashboard?tab=guests)"
+        )
+    else:
+        couple_line = (
+            "Visitor status: Browsing 3a2belkon as a guest (not signed in yet — can explore "
+            "[Venues Map](/map), [Venues Directory](/venues), and [Vendors Directory](/services), "
+            "or [Create an Account](/auth?mode=register) / [Sign In](/auth?mode=login) to shortlist "
+            "venues, track USD/LBP budgets, and message vendors)"
+        )
 
     return (
         "LIVE 3A2BELKON WEBSITE NAVIGATION (always use Markdown clickable words [Label](/path), never raw URLs):\n"
@@ -183,11 +191,20 @@ def ask_wedding_concierge(prompt_text, site_url, venues_data, providers_data, co
     )
 
     if api_key and prompt:
+        visitor_context = (
+            "The couple chatting with you is ALREADY signed in on 3a2belkon, so never tell them to 'log in'. "
+            if couple_summary
+            else (
+                "The visitor chatting with you is exploring 3a2belkon as a guest (not signed in yet). "
+                "Answer their question helpfully using live venue and vendor data, and when relevant "
+                "mention they can [Create an Account](/auth?mode=register) or [Sign In](/auth?mode=login) "
+                "to save venues, track USD/LBP budgets, and message vendors. "
+            )
+        )
         system_instruction = (
             "You are 3a2belkon AI, the official concierge for the Lebanese wedding planning atelier. "
-            "The couple chatting with you is ALREADY signed in on their Couple Dashboard (/dashboard), "
-            "so never tell them to 'log in'. "
-            "Use the live 3a2belkon website data below to give specific, accurate recommendations "
+            + visitor_context
+            + "Use the live 3a2belkon website data below to give specific, accurate recommendations "
             "referencing actual venues, contracted vendors (Traiteur, Photographer, Zaffe), open dates, "
             "Raaboun (رعبون) deposit stages, and prices in both USD ($) and LBP (ل.ل.). "
             "IMPORTANT LINK RULE: Never output raw http/https URLs or bare /paths. Whenever you refer to "
@@ -257,10 +274,11 @@ def _offline_answer(prompt, clean_url, venues_data, providers_data, couple_summa
             "and fireworks rules with your shortlisted estate before locking your Zaffe package."
         )
     if "timeline" in lower or "when" in lower or "start" in lower or "checklist" in lower or "month" in lower:
+        rsvp_target = f"/rsvp/{couple_summary['rsvpToken']}" if couple_summary else "/auth?mode=register"
         return (
             "Lebanese wedding timeline: 12+ months out lock your estate & contracted Traiteur on the [Venues Map](/map); "
             "9 months out book Photographer & Zaffe in the [Vendors Directory](/services); 3 months out share your "
-            f"[Guest RSVP Page](/rsvp/{couple_summary['rsvpToken']}); 3 weeks out finalize seating & dietary headcounts."
+            f"[Guest RSVP Page]({rsvp_target}); 3 weeks out finalize seating & dietary headcounts."
         )
     if "lbp" in lower or "usd" in lower or "currency" in lower or "budget" in lower or "cost" in lower:
         return (
@@ -269,6 +287,12 @@ def _offline_answer(prompt, clean_url, venues_data, providers_data, couple_summa
             f"(LBP ل.ل. — currently 1 USD = {int(lbp_rate):,} LBP in your [Budget Tracker](/dashboard?tab=budget))."
         )
     if "whatsapp" in lower or "rsvp" in lower or "link" in lower or "guest" in lower:
+        if not couple_summary:
+            return (
+                'Sample WhatsApp RSVP note: "Mabrouk! Kindly confirm your attendance & dietary notes '
+                'via our private 3a2belkon invitation link — عقبالكن!" '
+                "[Create an Account](/auth?mode=register) to generate your private RSVP page."
+            )
         date_part = f"on {couple_summary['date']} " if couple_summary["date"] and couple_summary["date"] != "TBD" else ""
         city_part = f"in {couple_summary['city']}" if couple_summary["city"] and couple_summary["city"] != "All of Lebanon" else "in Lebanon"
         return (
@@ -280,6 +304,12 @@ def _offline_answer(prompt, clean_url, venues_data, providers_data, couple_summa
         return (
             "Open the [Venues Map](/map) to explore plotted Lebanese estates, filter by contracted "
             "Traiteur + Photographer + Zaffe, and plot your private custom off-map venues!"
+        )
+    if not couple_summary:
+        return (
+            "Explore Lebanese wedding estates on [3a2belkon Home](/) and the [Venues Map](/map), "
+            "browse contracted Traiteurs, Photographers, and Zaffe troupes in the [Vendors Directory](/services), "
+            "or [Create an Account](/auth?mode=register) to track USD/LBP Raaboun stages and guest RSVPs!"
         )
     budget_val = float(couple_summary.get("budgetUsd") or 0)
     budget_bit = f", budget ${int(budget_val):,} USD" if budget_val > 0 else ""

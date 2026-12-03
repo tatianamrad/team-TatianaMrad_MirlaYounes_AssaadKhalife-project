@@ -99,10 +99,10 @@
     ] %}
     {% for title, text, tab in tools %}
       {% set target = '/dashboard' ~ ('?tab=' ~ tab if tab else '') %}
-      <a class="lx-tool" href="{{ target }}">
+      <a class="lx-tool" href="{{ target }}"{% if not tab %} data-action="open-ai"{% endif %}>
         <span class="lx-tool-title">{{ title }}</span>
         <span class="lx-tool-text">{{ text }}</span>
-        <span class="lx-tool-cta">Open &rarr;</span>
+        <span class="lx-tool-cta">{% if not tab %}Ask AI &rarr;{% else %}Open &rarr;{% endif %}</span>
       </a>
     {% endfor %}
   </div>

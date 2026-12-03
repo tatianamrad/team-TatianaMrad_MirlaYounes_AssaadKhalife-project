@@ -23,7 +23,7 @@ os.environ["SKIP_STARTUP_SEED"] = "1"
 
 from app import create_app  # noqa: E402
 from helpers import limiter  # noqa: E402
-from models import BudgetItem, Guest, SavedVenue, ServiceBooking, User, VenueCatalog, db  # noqa: E402
+from models import BudgetItem, Guest, GuestAiUsage, SavedVenue, ServiceBooking, User, VenueCatalog, db  # noqa: E402
 from seed_data import seed_database  # noqa: E402
 
 MANDATORY_DISCLAIMER = (
@@ -750,3 +750,60 @@ def test_all_local_raster_images_use_webp_and_db_migrates_legacy_paths(app_insta
         seed_database()
         v1_reseeded = VenueCatalog.query.filter_by(code="v1").first()
         assert v1_reseeded.sketch_path == "/static/assets/hero_lebanese_estate.webp"
+
+
+def test_site_wide_ai_concierge_and_tamper_resistant_guest_quota(app_instance):
+    app_instance.config["GUEST_DAILY_AI_LIMIT"] = 2
+    guest1 = app_instance.test_client()
+
+    # Floating Ask AI button renders across public discovery pages, but stays off /auth
+    for pub_path in ("/", "/map", "/venues", "/services"):
+        html = guest1.get(pub_path).get_data(as_text=True)
+        assert 'id="aiFab"' in html
+        assert 'id="aiDrawer"' in html
+        assert "Guest Quota: 0/2 prompts today" in html
+    assert 'id="aiFab"' not in guest1.get("/auth").get_data(as_text=True)
+
+    csrf1 = _extract_csrf(guest1, "/")
+    r1 = guest1.post("/chat", json={"prompt": "How do Raaboun deposits work?"}, headers={"X-CSRFToken": csrf1})
+    assert r1.status_code == 200
+    b1 = r1.get_json()
+    assert b1["ok"] is True
+    assert b1["isGuest"] is True
+    assert b1["chatCountToday"] == 1
+    assert b1["dailyAiLimit"] == 2
+
+    # Clearing cookies (fresh browser session from same IP) CANNOT reset the guest quota
+    guest2_fresh_cookies = app_instance.test_client()
+    assert "Guest Quota: 1/2 prompts today" in guest2_fresh_cookies.get("/").get_data(as_text=True)
+    csrf2 = _extract_csrf(guest2_fresh_cookies, "/")
+    r2 = guest2_fresh_cookies.post("/chat", json={"prompt": "Recommend Byblos venues"}, headers={"X-CSRFToken": csrf2})
+    assert r2.status_code == 200
+    assert r2.get_json()["chatCountToday"] == 2
+
+    # 3rd guest prompt hits 429 and invites visitor to sign in / create an account via clickable words
+    r3 = guest2_fresh_cookies.post("/chat", json={"prompt": "USD vs LBP?"}, headers={"X-CSRFToken": csrf2})
+    assert r3.status_code == 429
+    b3 = r3.get_json()
+    assert b3["quotaExceeded"] is True
+    assert b3["isGuest"] is True
+    assert "[Create an Account](/auth?mode=register)" in b3["error"]
+
+    # Raw IP address is never stored in GuestAiUsage (HMAC-SHA256 digests only)
+    with app_instance.app_context():
+        rows = GuestAiUsage.query.all()
+        assert len(rows) >= 2
+        for row in rows:
+            assert "127.0.0.1" not in row.visitor_key
+            assert row.visitor_key.startswith(("ip:", "sess:"))
+
+    # Signing up upgrades the visitor to the 15/day couple quota and renders AI on /dashboard + /profile
+    couple_csrf = _signup_and_get_csrf(guest2_fresh_cookies, "upgradedguest@example.com")
+    assert 'id="aiFab"' in guest2_fresh_cookies.get("/dashboard").get_data(as_text=True)
+    assert 'id="aiFab"' in guest2_fresh_cookies.get("/profile").get_data(as_text=True)
+    rc = guest2_fresh_cookies.post("/chat", json={"prompt": "USD vs LBP?"}, headers={"X-CSRFToken": couple_csrf})
+    assert rc.status_code == 200
+    bc = rc.get_json()
+    assert bc["isGuest"] is False
+    assert bc["dailyAiLimit"] == 15
+    assert bc["chatCountToday"] == 1
