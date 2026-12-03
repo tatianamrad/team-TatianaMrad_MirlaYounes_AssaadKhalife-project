@@ -1,4 +1,4 @@
-body.lx-signup { background: #FFFFFF; }
+body.lx-signup { background: var(--paper); }
 body.lx-signup::before { display: none; }              /* no lily background here */
 .lx-signup > #mainContent { max-width: none; margin: 0; padding: 0; }
 .lx-signup [hidden] { display: none !important; }      /* "hidden" always wins over the theme's button styles */
@@ -119,7 +119,7 @@ body.lx-signup::before { display: none; }              /* no lily background her
   padding: 16px 20px;
   border: 1px solid var(--lx-line);
   border-radius: 14px;
-  background: #FFFFFF;
+  background: var(--paper);
   color: var(--lx-ink);
   font: inherit;
   text-align: left;
@@ -151,7 +151,8 @@ body.lx-signup::before { display: none; }              /* no lily background her
   padding: 14px 14px;
   border: 1px solid var(--lx-line);
   border-radius: 8px;
-  background: #FFFFFF;
+  background: var(--paper);
+  color: var(--lx-ink);
   font: inherit;
 }
 .su-field input:focus { outline: 2px solid var(--lx-rose); outline-offset: 1px; }
@@ -214,9 +215,3 @@ body.lx-signup::before { display: none; }              /* no lily background her
   background: var(--lx-ivory);
 }
 .su-slim-footer p { margin: 0; }
-
-@media (prefers-color-scheme: dark) {
-  body.lx-signup { background: var(--lx-ivory); }
-  .su-choice,
-  .su-field input { background: var(--paper); color: var(--lx-ink); }
-}

@@ -1208,15 +1208,12 @@ input.map-s30 {
   margin: 0;
 }
 
-@media (prefers-color-scheme: dark) {
-  .gmap-marker-label,
-  .map-legend,
-  .map-float-btn,
-  .map-zoom-pill,
-  .zoom-btn,
-  .map-attribution {
-    background: rgba(37, 29, 29, 0.94);
-    color: var(--lx-ink);
-    border-color: var(--line-strong);
-  }
+.gmap-marker-label,
+.map-legend,
+.map-float-btn,
+.map-zoom-pill,
+.map-attribution {
+  background: var(--map-float-bg, rgba(255, 255, 255, 0.96));
+  color: var(--lx-ink);
+  border-color: var(--line-strong);
 }

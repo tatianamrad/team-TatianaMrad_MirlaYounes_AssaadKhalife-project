@@ -107,6 +107,8 @@ def test_public_pages_include_disclaimer_single_main_and_csp(client, path):
     assert "🔒" not in html
     assert "Sign up to use" not in html
     assert "free account" not in html.lower()
+    if path != "/auth?mode=register":
+        assert 'id="lxThemeToggle"' in html
     if path.startswith("/auth") or path == "/":
         assert 'class="currency-switch"' not in html
     csp = resp.headers.get("Content-Security-Policy", "")
