@@ -35,7 +35,75 @@
 .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .mono { font-family: Consolas, monospace; font-size: 0.81rem; }
 .empty { padding: 18px; text-align: center; color: var(--muted); font-size: 0.85rem; }
-.list-card { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 15px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); }
+.list-card { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 15px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); }
+.shortlist-notes { margin-top: 4px; font-size: 0.8rem; color: var(--ink-soft); }
+.pill-subtle { background: var(--paper-warm); color: var(--ink-soft); border: 1px solid var(--line-strong); }
+
+dialog.edit-dialog {
+  width: min(490px, calc(100vw - 32px));
+  max-height: 90vh;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--lx-ink);
+  box-shadow: var(--shadow-modal);
+}
+dialog.edit-dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog.edit-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(34, 23, 23, 0.5);
+  backdrop-filter: blur(3px);
+}
+.edit-dialog-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 15px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.edit-dialog-title {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.28rem;
+  font-weight: 500;
+  color: var(--lx-ink);
+}
+.edit-dialog-close {
+  padding: 2px 8px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: none;
+  transform: none;
+}
+.edit-dialog-close:hover {
+  background: none;
+  color: var(--cedar);
+  box-shadow: none;
+  transform: none;
+}
+.edit-dialog-body {
+  padding: 18px 20px 20px;
+}
+.edit-dialog-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.edit-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
 .rate { color: var(--muted); font-size: 0.76rem; }
 .rate input { width: 86px; padding: 5px 7px; border: 1px solid var(--line-strong); border-radius: 4px; font-weight: 700; }
 .status-select { padding: 5px 8px; border: 1px solid var(--line-strong); border-radius: 4px; font-size: 0.79rem; font-weight: 600; background: var(--paper); }

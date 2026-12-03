@@ -54,7 +54,12 @@
     return domEl("a", { href: `/map?venue=${encodeParam(id)}`, className: "preset-tag" }, "Show on Map");
   }
 
-  function makeListCard(name, pillCls, pillText, sub, actionNodes) {
+  function makeListCard(name, pills, sub, notesText, actionNodes) {
+    const pillSpans = [];
+    for (const [pillCls, pillText] of pills) {
+      pillSpans.push(" ");
+      pillSpans.push(domEl("span", { className: `pill ${pillCls}` }, pillText));
+    }
     return domEl(
       "article",
       { className: "list-card" },
@@ -62,12 +67,26 @@
         "div",
         null,
         domEl("strong", null, name),
-        " ",
-        domEl("span", { className: `pill ${pillCls}` }, pillText),
-        domEl("p", { className: "muted" }, sub)
+        ...pillSpans,
+        domEl("p", { className: "muted" }, sub),
+        notesText ? domEl("p", { className: "shortlist-notes" }, `Notes: ${notesText}`) : null
       ),
       domEl("div", { className: "row-actions" }, ...actionNodes)
     );
+  }
+
+  const SHORTLIST_STATUS_LABELS = {
+    shortlisted: "Shortlisted",
+    visited: "Visited",
+    top_choice: "Top Choice",
+    ruled_out: "Ruled Out"
+  };
+
+  function shortlistStatusPill(status, rating) {
+    const label = SHORTLIST_STATUS_LABELS[status] || "Shortlisted";
+    const stars = rating ? ` · ${rating}★` : "";
+    const cls = status === "top_choice" ? "pill-green" : status === "ruled_out" ? "pill-red" : "pill-subtle";
+    return [cls, `${label}${stars}`];
   }
 
   function setTableRows(tbodyId, rowNodes, colCount, emptyText) {
@@ -143,22 +162,33 @@
     );
 
     // Shortlist
-    const savedCards = saved.map(v =>
-      makeListCard(
+    const details = w.savedVenueDetails || [];
+    const savedCards = saved.map(v => {
+      const sv = details.find(d => d.source === "directory" && d.venueCode === v.id);
+      const actions = [makeMapLink(v.id), makeChatBtn(v.id)];
+      if (sv) {
+        actions.push(makeActionBtn("edit-shortlist", { dbid: Number(sv.id) }, "Edit", `Edit notes for ${v.name}`));
+      }
+      actions.push(makeActionBtn("remove-saved", { id: safeId(v.id) }, "✕", "Remove venue"));
+      return makeListCard(
         v.name,
-        "pill-green",
-        "Directory Estate",
+        [["pill-green", "Directory Estate"], shortlistStatusPill(sv && sv.status, sv && sv.rating)],
         `${v.region} · ${v.cap} · From ${formatMoney(v.usd)}`,
-        [makeMapLink(v.id), makeChatBtn(v.id), makeActionBtn("remove-saved", { id: safeId(v.id) }, "✕", "Remove venue")]
-      )
-    );
+        sv && sv.notes ? sv.notes : "",
+        actions
+      );
+    });
     const customCards = custom.map(c =>
       makeListCard(
         c.name,
-        "pill-amber",
-        "Custom Venue · No Platform Contact",
-        `${c.town} ${hasCoords(c) ? `(${Number(c.lat).toFixed(4)}, ${Number(c.lon).toFixed(4)})` : ""} · ${c.notes}`,
-        [makeMapLink(c.id), makeDeleteBtn("remove-custom", c.dbId, "Delete custom venue")]
+        [["pill-amber", "Custom Venue"], shortlistStatusPill(c.status, c.rating)],
+        `${c.town} ${hasCoords(c) ? `(${Number(c.lat).toFixed(4)}, ${Number(c.lon).toFixed(4)})` : ""}`.trim(),
+        c.notes || "",
+        [
+          makeMapLink(c.id),
+          makeActionBtn("edit-shortlist", { dbid: Number(c.dbId) }, "Edit", `Edit notes for ${c.name}`),
+          makeDeleteBtn("remove-custom", c.dbId, "Delete custom venue")
+        ]
       )
     );
     const allShortlist = savedCards.concat(customCards);
@@ -196,7 +226,16 @@
           domEl("td", null, domEl("span", { className: `pill ${guestPill[g.status] || "pill-amber"}` }, g.status)),
           domEl("td", null, String(g.status === "attending" ? 1 + Number(g.plus) : 0)),
           domEl("td", null, g.diet),
-          domEl("td", null, makeDeleteBtn("delete-guest", g.id, "Remove guest"))
+          domEl(
+            "td",
+            null,
+            domEl(
+              "div",
+              { className: "row-actions" },
+              makeActionBtn("edit-guest", { dbid: Number(g.id) }, "Edit", `Edit ${g.name}`),
+              makeDeleteBtn("delete-guest", g.id, "Remove guest")
+            )
+          )
         )
       ),
       6,
@@ -234,7 +273,16 @@
               `${b.stage} ↻`
             )
           ),
-          domEl("td", null, makeDeleteBtn("delete-budget", b.id, "Delete expense line"))
+          domEl(
+            "td",
+            null,
+            domEl(
+              "div",
+              { className: "row-actions" },
+              makeActionBtn("edit-budget", { dbid: Number(b.id) }, "Edit", `Edit ${b.item}`),
+              makeDeleteBtn("delete-budget", b.id, "Delete expense line")
+            )
+          )
         )
       ),
       6,
@@ -368,6 +416,108 @@
     bubble(data.reply);
   }
 
+  function syncBudgetEditCurrencyLabels() {
+    const currEl = byId("beCurrency");
+    if (!currEl) {
+      return;
+    }
+    const lbp = currEl.value === "LBP";
+    setText("beEstLbl", lbp ? "Estimated (LBP ل.ل.)" : "Estimated ($ USD)");
+    setText("beActLbl", lbp ? "Actual (LBP ل.ل.)" : "Actual ($ USD)");
+  }
+
+  function openModalDialog(id) {
+    const dlg = byId(id);
+    if (dlg && typeof dlg.showModal === "function" && !dlg.open) {
+      dlg.showModal();
+    }
+  }
+
+  function openShortlistEdit(rowId) {
+    const w = currentWedding();
+    if (!w) {
+      return;
+    }
+    const sv = (w.savedVenueDetails || []).find(item => Number(item.id) === Number(rowId));
+    if (!sv) {
+      return;
+    }
+    byId("seRowId").value = String(sv.id);
+    byId("shortlistEditForm").action = `/shortlist/${Number(sv.id)}/update`;
+    setText("seVenueName", `${sv.name} · ${sv.town}`);
+    byId("seStatus").value = sv.status || "shortlisted";
+    byId("seRating").value = sv.rating ? String(sv.rating) : "";
+    byId("seNotes").value = sv.notes || "";
+    openModalDialog("shortlistEditDialog");
+  }
+
+  function openGuestEdit(guestId) {
+    const w = currentWedding();
+    if (!w) {
+      return;
+    }
+    const g = (w.guests || []).find(item => Number(item.id) === Number(guestId));
+    if (!g) {
+      return;
+    }
+    byId("geGuestId").value = String(g.id);
+    byId("guestEditForm").action = `/guests/${Number(g.id)}/edit`;
+    byId("geName").value = g.name || "";
+    byId("gePhone").value = g.phone || "";
+    byId("geStatus").value = g.status || "pending";
+    byId("gePlusOnes").value = String(Number(g.plus) || 0);
+    byId("geDietary").value = g.diet && g.diet !== "None" ? g.diet : "";
+    openModalDialog("guestEditDialog");
+  }
+
+  function openBudgetEdit(itemId) {
+    const w = currentWedding();
+    if (!w) {
+      return;
+    }
+    const b = (w.budget || []).find(item => Number(item.id) === Number(itemId));
+    if (!b) {
+      return;
+    }
+    byId("beItemId").value = String(b.id);
+    byId("budgetEditForm").action = `/budget/${Number(b.id)}/edit`;
+    const catSel = byId("beCategory");
+    catSel.querySelectorAll("option[data-dynamic='1']").forEach(opt => opt.remove());
+    if (![...catSel.options].some(opt => opt.value === b.cat)) {
+      catSel.appendChild(domEl("option", { value: b.cat, dataset: { dynamic: "1" } }, b.cat));
+    }
+    catSel.value = b.cat;
+    const currSel = byId("beCurrency");
+    currSel.value = app.currency;
+    currSel.dataset.prevCurr = app.currency;
+    syncBudgetEditCurrencyLabels();
+    const mult = app.currency === "LBP" ? app.lbpRate : 1;
+    byId("beTitle").value = b.item || "";
+    byId("beEst").value = String(app.currency === "LBP" ? Math.round(Number(b.est || 0) * mult) : Number(b.est || 0));
+    byId("beAct").value = String(app.currency === "LBP" ? Math.round(Number(b.act || 0) * mult) : Number(b.act || 0));
+    byId("beStage").value = b.stage || "Planned";
+    openModalDialog("budgetEditDialog");
+  }
+
+  for (const dialog of document.querySelectorAll("dialog.edit-dialog")) {
+    let pressedOutside = false;
+    const isOutside = ev => {
+      const rect = dialog.getBoundingClientRect();
+      return ev.clientX < rect.left || ev.clientX > rect.right || ev.clientY < rect.top || ev.clientY > rect.bottom;
+    };
+    dialog.addEventListener("pointerdown", ev => {
+      pressedOutside = isOutside(ev);
+    });
+    dialog.addEventListener("pointerup", ev => {
+      if (pressedOutside && isOutside(ev)) {
+        dialog.close();
+      }
+    });
+    dialog.addEventListener("close", () => {
+      dialog.returnValue = "";
+    });
+  }
+
   const vals = f => Object.fromEntries([...new FormData(f)].map(([k, v]) => [k, String(v).trim()]));
   const forms = {
     venue: f => {
@@ -379,6 +529,15 @@
         "Could not save custom venue."
       );
     },
+    "shortlist-edit": f => {
+      const v = vals(f);
+      return act(
+        `/shortlist/${Number(v.row_id)}/update`,
+        { status: v.status, rating: v.rating || "", notes: v.notes || "" },
+        "Shortlist notes and status updated.",
+        "Could not update shortlist item."
+      );
+    },
     guest: f => {
       const v = vals(f);
       return act(
@@ -388,6 +547,15 @@
         "Could not add guest."
       );
     },
+    "guest-edit": f => {
+      const v = vals(f);
+      return act(
+        `/guests/${Number(v.guest_id)}/edit`,
+        { name: v.name, phone: v.phone, status: v.status, plus_ones: Number(v.plus_ones) || 0, dietary_notes: v.dietary_notes || "None" },
+        `Updated ${v.name}.`,
+        "Could not update guest."
+      );
+    },
     budget: f => {
       const v = vals(f);
       return act(
@@ -395,6 +563,15 @@
         { category: v.category, currency: v.currency, title: v.title, estimated: Number(v.est) || 0, actual: Number(v.act) || 0, stage: v.stage },
         "Expense line saved.",
         "Could not save expense."
+      );
+    },
+    "budget-edit": f => {
+      const v = vals(f);
+      return act(
+        `/budget/${Number(v.item_id)}/edit`,
+        { category: v.category, currency: v.currency, title: v.title, estimated: Number(v.estimated) || 0, actual: Number(v.actual) || 0, stage: v.stage },
+        "Expense line updated.",
+        "Could not update expense."
       );
     },
     provider: f => {
@@ -445,6 +622,11 @@
     }
     const d = await forms[name](form);
     if (d && d.ok) {
+      const parentDialog = form.closest("dialog");
+      if (parentDialog && parentDialog.open) {
+        parentDialog.close();
+        return;
+      }
       form.reset();
       if (name === "budget") {
         byId("bCurrency").value = app.currency;
@@ -467,6 +649,25 @@
       return;
     }
     const { action, id = "", dbid } = t.dataset;
+    if (action === "close-dialog") {
+      const dlg = t.closest("dialog");
+      if (dlg && dlg.open) {
+        dlg.close();
+      }
+      return;
+    }
+    if (action === "edit-shortlist") {
+      openShortlistEdit(dbid);
+      return;
+    }
+    if (action === "edit-guest") {
+      openGuestEdit(dbid);
+      return;
+    }
+    if (action === "edit-budget") {
+      openBudgetEdit(dbid);
+      return;
+    }
     if (POSTS[action]) {
       act(POSTS[action](dbid));
       return;
@@ -525,6 +726,24 @@
       }
     } else if (t.id === "bCurrency") {
       syncPlaceholders();
+    } else if (t.id === "beCurrency") {
+      const prev = t.dataset.prevCurr || "USD";
+      const next = t.value;
+      if (prev !== next) {
+        const estEl = byId("beEst");
+        const actEl = byId("beAct");
+        const estVal = Number(estEl.value) || 0;
+        const actVal = Number(actEl.value) || 0;
+        if (next === "LBP") {
+          estEl.value = String(Math.round(estVal * app.lbpRate));
+          actEl.value = String(Math.round(actVal * app.lbpRate));
+        } else {
+          estEl.value = String(Number((estVal / app.lbpRate).toFixed(2)));
+          actEl.value = String(Number((actVal / app.lbpRate).toFixed(2)));
+        }
+        t.dataset.prevCurr = next;
+      }
+      syncBudgetEditCurrencyLabels();
     }
   });
 

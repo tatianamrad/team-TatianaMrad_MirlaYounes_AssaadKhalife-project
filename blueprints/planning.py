@@ -51,6 +51,9 @@ def _err(msg, code=400, **extra):
     return jsonify({"ok": False, "error": msg, **extra}), code
 
 
+MAX_BUDGET_ITEM_USD = Decimal("9999999999.99")
+
+
 def _to_usd(amount, curr):
     _, rate = get_currency_prefs()
     try:
@@ -59,7 +62,7 @@ def _to_usd(amount, curr):
         v = Decimal("0")
     if curr == "LBP":
         v = v / Decimal(str(rate))
-    return v.quantize(Decimal("0.01"))
+    return min(MAX_BUDGET_ITEM_USD, v.quantize(Decimal("0.01")))
 
 
 def normalize_phone(raw):
@@ -274,6 +277,7 @@ def shortlist_custom():
 
 
 @planning_bp.route("/shortlist/<int:row_id>/update", methods=["POST"])
+@planning_bp.route("/shortlist/<int:row_id>/edit", methods=["POST"])
 @login_required
 def shortlist_update_item(row_id):
     verify_csrf()
@@ -285,8 +289,9 @@ def shortlist_update_item(row_id):
     d = _data()
     if "status" in d:
         st = str(d.get("status", "")).strip()
-        if st in VALID_SHORTLIST_STATUSES:
-            sv.status = st
+        if st not in VALID_SHORTLIST_STATUSES:
+            return _err("Invalid shortlist status.", 400)
+        sv.status = st
     if "rating" in d:
         raw_r = d.get("rating")
         if raw_r in (None, "", 0, "0"):
@@ -296,6 +301,19 @@ def shortlist_update_item(row_id):
             if parsed_r is None:
                 return _err("Rating must be between 1 and 5.", 400)
             sv.rating = parsed_r
+    if "notes" in d:
+        sv.notes = str(d.get("notes", "")).strip()[:500]
+    if sv.source == "custom":
+        if "name" in d:
+            new_name = str(d.get("name", "")).strip()[:200]
+            if not new_name:
+                return _err("Please enter a venue name.", 400)
+            sv.name = new_name
+        if "town" in d:
+            new_town = str(d.get("town", "")).strip()[:200]
+            if not new_town:
+                return _err("Please enter a village or district.", 400)
+            sv.town = new_town
 
     if not commit_or_rollback():
         return _err("Could not update shortlist item.", 500)
@@ -355,6 +373,49 @@ def guests_add():
     return _ok(user)
 
 
+@planning_bp.route("/guests/<int:guest_id>/edit", methods=["POST"])
+@login_required
+def guests_edit(guest_id):
+    verify_csrf()
+    user = get_current_user()
+    guest, not_found = require_wedding_ownership(Guest, guest_id, user, label="Guest")
+    if not_found:
+        return not_found
+
+    d = _data()
+    name = str(d.get("name", guest.name)).strip()[:180]
+    phone = normalize_phone(d.get("phone", guest.phone))
+    status = str(d.get("status", guest.rsvp_status)).strip()
+    if not name:
+        return _err("Please enter the guest's name.", 400)
+    if not phone:
+        return _err("Please enter a valid Lebanese phone number.", 400)
+    if status not in GUEST_STATUSES:
+        return _err("Invalid RSVP status.", 400)
+
+    clash = Guest.query.filter(
+        Guest.wedding_id == user.wedding.id,
+        Guest.phone == phone,
+        Guest.id != guest.id,
+    ).first()
+    if clash is not None:
+        return _err("Another guest on your list already uses this phone number.", 409)
+
+    guest.name = name
+    guest.phone = phone
+    guest.rsvp_status = status
+    if "plus_ones" in d:
+        guest.plus_ones = 0 if status == "declined" else _plus_ones(d.get("plus_ones"))
+    elif status == "declined":
+        guest.plus_ones = 0
+    if "dietary_notes" in d:
+        guest.dietary_notes = str(d.get("dietary_notes", "")).strip()[:255] or "None"
+
+    if not commit_or_rollback():
+        return _err("Could not update guest.", 500)
+    return _ok(user)
+
+
 @planning_bp.route("/guests/<int:guest_id>/delete", methods=["POST"])
 @login_required
 def guests_delete(guest_id):
@@ -393,6 +454,44 @@ def budget_add():
     )
     if not commit_or_rollback():
         return _err("Could not add expense line.", 500)
+    return _ok(user)
+
+
+@planning_bp.route("/budget/<int:item_id>/edit", methods=["POST"])
+@login_required
+def budget_edit(item_id):
+    verify_csrf()
+    user = get_current_user()
+    b, not_found = require_wedding_ownership(BudgetItem, item_id, user, label="Expense line")
+    if not_found:
+        return not_found
+
+    d = _data()
+    title = str(d.get("title", b.title)).strip()[:240]
+    if not title:
+        return _err("Please describe this expense.", 400)
+    category = str(d.get("category", b.category)).strip()[:100]
+    if not category:
+        return _err("Please choose a category.", 400)
+    curr = str(d.get("currency", "USD")).upper()
+    if curr not in ("USD", "LBP"):
+        curr = "USD"
+    stage = str(d.get("stage", d.get("payment_status", b.payment_status))).strip()
+    if stage not in STAGES:
+        return _err("Invalid payment stage.", 400)
+
+    b.title = title
+    b.category = category
+    if "estimated" in d or "est" in d:
+        raw_est = d.get("estimated") if "estimated" in d else d.get("est")
+        b.estimated_usd = _to_usd(raw_est, curr)
+    if "actual" in d or "act" in d:
+        raw_act = d.get("actual") if "actual" in d else d.get("act")
+        b.actual_usd = _to_usd(raw_act, curr)
+    b.payment_status = stage
+
+    if not commit_or_rollback():
+        return _err("Could not update expense line.", 500)
     return _ok(user)
 
 
