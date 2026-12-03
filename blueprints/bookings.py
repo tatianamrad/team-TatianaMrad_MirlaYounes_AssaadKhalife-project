@@ -1,15 +1,18 @@
 """
-blueprints/bookings.py -- Venue Date Locks, Provider Bookings, Custom Providers & Exclusive 3a2belkon Messaging.
+blueprints/bookings.py -- Venue Date Locks, Provider Bookings, Custom Providers &
+Exclusive 3a2belkon Messaging (with OWASP A01 IDOR protection & safe rollbacks).
 """
 from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, jsonify, request, session
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from helpers import (
+    commit_or_rollback,
     get_currency_prefs,
     get_current_user,
     login_required,
+    require_wedding_ownership,
     serialize_couple_workspace,
     serialize_public_catalog,
     verify_csrf,
@@ -56,6 +59,9 @@ def book_venue_date():
     except IntegrityError:
         db.session.rollback()
         return jsonify({"ok": False, "error": "That date was just booked."}), 409
+    except SQLAlchemyError:
+        db.session.rollback()
+        return jsonify({"ok": False, "error": "Could not reserve date right now."}), 500
 
     _, venues_data = serialize_public_catalog()
     return jsonify({
@@ -91,7 +97,8 @@ def book_provider():
             status="requested",
         )
     )
-    db.session.commit()
+    if not commit_or_rollback():
+        return jsonify({"ok": False, "error": "Could not submit booking request."}), 500
     return jsonify({"ok": True, "providerName": prov.name, "couple": serialize_couple_workspace(user)})
 
 
@@ -134,7 +141,8 @@ def add_custom_provider_booking():
             status="confirmed",
         )
     )
-    db.session.commit()
+    if not commit_or_rollback():
+        return jsonify({"ok": False, "error": "Could not save custom provider."}), 500
     return jsonify({"ok": True, "providerName": name, "couple": serialize_couple_workspace(user)})
 
 
@@ -143,15 +151,17 @@ def add_custom_provider_booking():
 def delete_booking_row(booking_id):
     verify_csrf()
     user = get_current_user()
-    bk = ServiceBooking.query.filter_by(id=booking_id, wedding_id=user.wedding.id).first()
-    if not bk:
-        return jsonify({"ok": False, "error": "Booking not found."}), 404
+    bk, not_found = require_wedding_ownership(ServiceBooking, booking_id, user, label="Booking")
+    if not_found:
+        return not_found
+
     if bk.booking_kind == "venue" and bk.venue_code:
         venue = VenueCatalog.query.filter_by(code=bk.venue_code).first()
         if venue:
             VenueBookedDate.query.filter_by(venue_id=venue.id, booking_id=bk.id).delete()
     db.session.delete(bk)
-    db.session.commit()
+    if not commit_or_rollback():
+        return jsonify({"ok": False, "error": "Could not delete booking."}), 500
     _, venues_data = serialize_public_catalog()
     return jsonify({"ok": True, "venues": venues_data, "couple": serialize_couple_workspace(user)})
 
@@ -161,9 +171,9 @@ def delete_booking_row(booking_id):
 def booking_update_status(booking_id):
     verify_csrf()
     user = get_current_user()
-    bk = ServiceBooking.query.filter_by(id=booking_id, wedding_id=user.wedding.id).first()
-    if not bk:
-        return jsonify({"ok": False, "error": "Booking not found."}), 404
+    bk, not_found = require_wedding_ownership(ServiceBooking, booking_id, user, label="Booking")
+    if not_found:
+        return not_found
 
     data = request.get_json(silent=True) or request.form
     new_status = str(data.get("status", "")).strip()
@@ -191,7 +201,8 @@ def booking_update_status(booking_id):
                     db.session.delete(existing_lock)
 
     bk.status = new_status
-    db.session.commit()
+    if not commit_or_rollback():
+        return jsonify({"ok": False, "error": "Could not update booking status."}), 500
     _, venues_data = serialize_public_catalog()
     return jsonify({
         "ok": True,
@@ -276,56 +287,61 @@ def send_provider_message():
             "error": "Custom providers added by you do not have 3a2belkon platform messaging.",
         }), 400
 
-    prov = _resolve_or_provision_platform_desk(prov_code, target_name=target_name, target_city=target_city)
-    if not prov:
-        return jsonify({"ok": False, "error": "Provider not found."}), 404
+    try:
+        prov = _resolve_or_provision_platform_desk(prov_code, target_name=target_name, target_city=target_city)
+        if not prov:
+            return jsonify({"ok": False, "error": "Provider not found."}), 404
 
-    db.session.add(
-        ProviderMessage(
-            wedding_id=w.id,
-            provider_id=prov.id,
-            sender_role="couple",
-            body=body,
-        )
-    )
-    price_clause = (
-        f"({prov.category}, starting ${int(prov.starting_price_usd):,} {prov.price_unit})"
-        if float(prov.starting_price_usd or 0) > 0
-        else f"({prov.city} venue desk)"
-    )
-    db.session.add(
-        ProviderMessage(
-            wedding_id=w.id,
-            provider_id=prov.id,
-            sender_role="provider",
-            body=(
-                f"Received via 3a2belkon Exclusive Desk for {prov.name} {price_clause}. "
-                f"Our team is reviewing {w.couple_names}'s {w.wedding_date} inquiry and will send "
-                f"your official quote & Raaboun terms right here inside 3a2belkon."
-            ),
-        )
-    )
-
-    if prov.is_active:
-        existing_bk = ServiceBooking.query.filter_by(
-            wedding_id=w.id, provider_id=prov.id, booking_kind="service"
-        ).first()
-        if not existing_bk:
-            db.session.add(
-                ServiceBooking(
-                    wedding_id=w.id,
-                    provider_id=prov.id,
-                    booking_kind="service",
-                    venue_code=None,
-                    request_type=f"{prov.category} Inquiry",
-                    target_name=prov.name,
-                    event_date=w.wedding_date,
-                    budget_estimate_usd=prov.starting_price_usd,
-                    status="contacted",
-                )
+        db.session.add(
+            ProviderMessage(
+                wedding_id=w.id,
+                provider_id=prov.id,
+                sender_role="couple",
+                body=body,
             )
+        )
+        price_clause = (
+            f"({prov.category}, starting ${int(prov.starting_price_usd):,} {prov.price_unit})"
+            if float(prov.starting_price_usd or 0) > 0
+            else f"({prov.city} venue desk)"
+        )
+        db.session.add(
+            ProviderMessage(
+                wedding_id=w.id,
+                provider_id=prov.id,
+                sender_role="provider",
+                body=(
+                    f"Received via 3a2belkon Exclusive Desk for {prov.name} {price_clause}. "
+                    f"Our team is reviewing {w.couple_names}'s {w.wedding_date} inquiry and will send "
+                    f"your official quote & Raaboun terms right here inside 3a2belkon."
+                ),
+            )
+        )
 
-    db.session.commit()
+        if prov.is_active:
+            existing_bk = ServiceBooking.query.filter_by(
+                wedding_id=w.id, provider_id=prov.id, booking_kind="service"
+            ).first()
+            if not existing_bk:
+                db.session.add(
+                    ServiceBooking(
+                        wedding_id=w.id,
+                        provider_id=prov.id,
+                        booking_kind="service",
+                        venue_code=None,
+                        request_type=f"{prov.category} Inquiry",
+                        target_name=prov.name,
+                        event_date=w.wedding_date,
+                        budget_estimate_usd=prov.starting_price_usd,
+                        status="contacted",
+                    )
+                )
+
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        return jsonify({"ok": False, "error": "Could not send message right now."}), 500
+
     return jsonify({
         "ok": True,
         "providerCode": prov.code,

@@ -1,5 +1,6 @@
 """
-blueprints/chat.py -- Protected 3a2belkon AI Wedding Concierge (/chat) with Daily Quota & Lebanese Phone PII Guard.
+blueprints/chat.py -- Protected 3a2belkon AI Wedding Concierge (/chat)
+with Rate Limiting, Daily Quota & Lebanese Phone PII Guard.
 """
 from datetime import date
 
@@ -8,19 +9,21 @@ from flask import Blueprint, jsonify, request
 import gemini_client
 from helpers import (
     DAILY_AI_LIMIT,
+    commit_or_rollback,
     get_currency_prefs,
     get_current_user,
+    limiter,
     login_required,
     serialize_public_catalog,
     verify_csrf,
 )
-from models import db
 
 chat_bp = Blueprint("chat", __name__)
 
 
 @chat_bp.route("/chat", methods=["POST"])
 @login_required
+@limiter.limit("20 per minute")
 def ai_chat():
     """Protected AI Wedding Concierge endpoint with live site URL + PostgreSQL context."""
     verify_csrf()
@@ -37,7 +40,7 @@ def ai_chat():
         return jsonify({"ok": False, "error": "Prompt cannot be empty."}), 400
 
     if user.chat_count_today >= DAILY_AI_LIMIT:
-        db.session.commit()
+        commit_or_rollback()
         return jsonify({
             "ok": False,
             "quotaExceeded": True,
@@ -52,7 +55,7 @@ def ai_chat():
             "piiBlocked": True,
             "chatCountToday": user.chat_count_today,
             "dailyAiLimit": DAILY_AI_LIMIT,
-            "error": "🔒 Privacy Guard: Guest phone numbers and PII are never transmitted to Gemini. Please ask your question without phone numbers.",
+            "error": "Privacy Guard: Guest phone numbers and PII are never transmitted to Gemini. Please ask your question without phone numbers.",
         }), 400
 
     _, rate = get_currency_prefs()
@@ -83,7 +86,8 @@ def ai_chat():
     )
     user.chat_count_today += 1
     user.chat_quota_date = today
-    db.session.commit()
+    if not commit_or_rollback():
+        return jsonify({"ok": False, "error": "Could not save chat usage."}), 500
 
     return jsonify({
         "ok": True,
