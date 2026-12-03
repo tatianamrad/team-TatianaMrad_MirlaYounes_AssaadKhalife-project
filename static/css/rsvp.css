@@ -61,10 +61,12 @@ a.btn-cedar { display: inline-block; text-align: center; }
 footer { text-align: center; padding: 20px; font-size: 0.8rem; color: var(--muted); border-top: 1px solid var(--line); background: var(--paper-warm); display: flex; flex-direction: column; gap: 6px; }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root, html {
+    color-scheme: dark;
     --paper: #1A1715; --paper-warm: #221E1B; --ink: #F4EFE8; --ink-soft: #D8CFC3; --muted: #B0A698;
     --cedar: #527B67; --cedar-dark: #3E6050; --brass: #D4AA6A; --line: #38322C; --line-strong: #4C443C;
     --booked-bg: #3D1F20; --booked-ink: #F4A6A7; --open-bg: #1E3325; --open-ink: #A3DFB5;
   }
   .rsvp-header, .rsvp-card { background: #24201D; }
+  select, option { color-scheme: dark; background-color: var(--paper); color: var(--ink); }
 }
