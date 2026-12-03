@@ -648,6 +648,11 @@ def test_first_time_google_oauth_redirects_to_onboarding_without_fake_defaults(a
         assert u.wedding.wedding_date == "TBD"
         assert u.wedding.city == "All of Lebanon"
         assert float(u.wedding.budget_total_usd) == 0.0
+        rsvp_tok = u.wedding.rsvp_token
+
+    rsvp_tbd_html = app_instance.test_client().get(f"/rsvp/{rsvp_tok}").get_data(as_text=True)
+    assert "All of Lebanon, Lebanon" not in rsvp_tbd_html
+    assert "Region: <strong>All of Lebanon</strong>" in rsvp_tbd_html
 
     # 2. User completes /onboarding -> POST /wedding/update saves real choices
     onboard_resp = c.get("/onboarding")

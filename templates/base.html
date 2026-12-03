@@ -50,7 +50,7 @@
         <div class="header-auth-slot" id="headerAccountSlot">
           {% if signed_in %}
             {% set name_parts = current_user.wedding.couple_names.replace('&', ' ').replace('+', ' ').split() %}
-            <a href="{{ url_for('planning.couple_dashboard') }}" class="lx-account">
+            <a href="{{ url_for('planning.couple_dashboard') }}" class="lx-account" aria-label="{{ current_user.wedding.couple_names }} — Planning Dashboard">
               <span class="lx-avatar" aria-hidden="true">{{ ((name_parts[0][0] if name_parts else '3') ~ (name_parts[1][0] if name_parts|length > 1 else '')) | upper }}</span>
               <span class="lx-link-btn">{{ current_user.wedding.couple_names }}</span>
             </a>

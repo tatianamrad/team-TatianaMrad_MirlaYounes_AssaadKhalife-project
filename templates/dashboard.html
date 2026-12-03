@@ -71,11 +71,13 @@
               </div>
             </div>
           </div>
-          <table class="clean-table">
-            <caption class="sr-only">Invited guest households and RSVP headcounts</caption>
-            <thead><tr><th scope="col">Guest</th><th scope="col">Phone</th><th scope="col">Status</th><th scope="col">Seats</th><th scope="col">Dietary</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
-            <tbody id="guestRows"></tbody>
-          </table>
+          <div class="table-scroll" role="region" aria-label="Invited guest list" tabindex="0">
+            <table class="clean-table">
+              <caption class="sr-only">Invited guest households and RSVP headcounts</caption>
+              <thead><tr><th scope="col">Guest</th><th scope="col">Phone</th><th scope="col">Status</th><th scope="col">Seats</th><th scope="col">Dietary</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+              <tbody id="guestRows"></tbody>
+            </table>
+          </div>
         </div>
         <aside class="side-form-card" aria-labelledby="addGuestHeading">
           <h3 id="addGuestHeading">+ Pre-Add Invited Household</h3>
@@ -107,11 +109,13 @@
             <label class="rate" for="lbpRate">1 USD = <input type="number" id="lbpRate" name="lbp_rate" min="1000" step="500"> LBP</label>
           </div>
           <div class="budget-meter" id="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Budget progress"><div class="budget-meter-fill" id="meterFill"></div></div>
-          <table class="clean-table">
-            <caption class="sr-only">Wedding budget items and Raaboun payment schedule</caption>
-            <thead><tr><th scope="col">Category</th><th scope="col">Item</th><th scope="col" id="thEst"></th><th scope="col" id="thAct"></th><th scope="col">Stage</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
-            <tbody id="budgetRows"></tbody>
-          </table>
+          <div class="table-scroll" role="region" aria-label="Budget items" tabindex="0">
+            <table class="clean-table">
+              <caption class="sr-only">Wedding budget items and Raaboun payment schedule</caption>
+              <thead><tr><th scope="col">Category</th><th scope="col">Item</th><th scope="col" id="thEst"></th><th scope="col" id="thAct"></th><th scope="col">Stage</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+              <tbody id="budgetRows"></tbody>
+            </table>
+          </div>
         </div>
         <aside class="side-form-card" aria-labelledby="addBudgetHeading">
           <h3 id="addBudgetHeading">+ Record Quote or Raaboun</h3>
@@ -152,11 +156,13 @@
               <a href="{{ url_for('public.services_directory') }}" class="btn-ghost">Browse Vendors</a>
             </div>
           </div>
-          <table class="clean-table">
-            <caption class="sr-only">Venue and vendor booking requests</caption>
-            <thead><tr><th scope="col">Type</th><th scope="col">Estate / Vendor</th><th scope="col">Date</th><th scope="col" id="thBk"></th><th scope="col">Contact</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
-            <tbody id="bookingRows"></tbody>
-          </table>
+          <div class="table-scroll" role="region" aria-label="Venue and vendor bookings" tabindex="0">
+            <table class="clean-table">
+              <caption class="sr-only">Venue and vendor booking requests</caption>
+              <thead><tr><th scope="col">Type</th><th scope="col">Estate / Vendor</th><th scope="col">Date</th><th scope="col" id="thBk"></th><th scope="col">Contact</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+              <tbody id="bookingRows"></tbody>
+            </table>
+          </div>
         </div>
         <aside class="side-form-card" aria-labelledby="addCustomProviderHeading">
           <h3 id="addCustomProviderHeading">+ Add Custom Provider</h3>

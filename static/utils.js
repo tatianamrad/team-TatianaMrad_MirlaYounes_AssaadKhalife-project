@@ -349,11 +349,16 @@ function renderHeaderAccountSlot(opts = {}) {
   if (slot) {
     const w = currentWedding();
     if (w) {
+      const coupleLabel = w.couple || "My wedding";
       const link = domEl(
         "a",
-        { href: "/dashboard", className: "lx-account" },
+        {
+          href: "/dashboard",
+          className: "lx-account",
+          "aria-label": `${coupleLabel} — Planning Dashboard`
+        },
         domEl("span", { className: "lx-avatar", "aria-hidden": "true" }, coupleInitials(w.couple)),
-        domEl("span", { className: "lx-link-btn" }, w.couple || "My wedding")
+        domEl("span", { className: "lx-link-btn" }, coupleLabel)
       );
       slot.replaceChildren(link);
     } else {

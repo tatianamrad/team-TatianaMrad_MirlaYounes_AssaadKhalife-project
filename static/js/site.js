@@ -294,9 +294,10 @@
       return anchor;
     };
 
-    const parseChatLineNodes = line => {
+    const parseChatLineNodes = rawLine => {
+      const line = String(rawLine || "").replace(/^\s*\*\s+/, "• ");
       const nodes = [];
-      const tokenRe = /\[([^\]]+)\]\s*\((https?:\/\/[^\s)]+|\/[^\s)]*)\)|\*\*([^*\n]+)\*\*|`?((?:https?:\/\/|\/(?:map|dashboard|venues|services|profile|rsvp|onboarding|auth)\b)[^\s`<>"]*)`?/g;
+      const tokenRe = /\[([^\]]+)\]\s*\((https?:\/\/[^\s)]+|\/[^\s)]*)\)|\*\*([^*\n]+)\*\*|\*([^*\s][^*\n]*?)\*|`?((?:https?:\/\/|\/(?:map|dashboard|venues|services|profile|rsvp|onboarding|auth)\b)[^\s`<>"]*)`?/g;
       let lastIdx = 0;
       let match = tokenRe.exec(line);
       while (match !== null) {
@@ -312,12 +313,21 @@
           strong.textContent = match[3];
           nodes.push(strong);
         } else if (match[4] !== undefined) {
+          const prev = startIdx > 0 ? line[startIdx - 1] : "";
+          if (/[*A-Za-z0-9]/.test(prev)) {
+            nodes.push(document.createTextNode(fullMatch));
+          } else {
+            const em = document.createElement("em");
+            em.textContent = match[4];
+            nodes.push(em);
+          }
+        } else if (match[5] !== undefined) {
           const prevChar = startIdx > 0 ? line[startIdx - 1] : "";
-          const startsBareSlash = match[4].startsWith("/");
+          const startsBareSlash = match[5].startsWith("/");
           if (startsBareSlash && /[A-Za-z0-9]/.test(prevChar)) {
             nodes.push(document.createTextNode(fullMatch));
           } else {
-            let cleanRaw = match[4];
+            let cleanRaw = match[5];
             let trailing = "";
             while (/[.,;:!?)]$/.test(cleanRaw)) {
               trailing = cleanRaw.slice(-1) + trailing;

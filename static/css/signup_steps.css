@@ -154,9 +154,19 @@ body.lx-signup::before { display: none; }              /* no lily background her
   padding: 14px 14px;
   border: 1px solid var(--lx-line);
   border-radius: 8px;
-  background: var(--paper);
+  background-color: var(--paper);
   color: var(--lx-ink);
   font: inherit;
+}
+.su-field select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  padding-right: 38px;
+  background-image: var(--select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 12px 8px;
 }
 .su-field input:focus { outline: 2px solid var(--lx-rose); outline-offset: 1px; }
 .su-field input:disabled { background: #F4EFEE; color: var(--lx-stone); }

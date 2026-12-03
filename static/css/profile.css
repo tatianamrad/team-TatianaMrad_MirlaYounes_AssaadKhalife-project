@@ -93,18 +93,21 @@
   font-weight:600;
 }
 .profile-s2 {
-  color:var(--brass-light);
-  font-size:0.66rem;
+  color: #F7E9E6;
+  font-size: 0.66rem;
 }
 .profile-s3 {
-  font-family:var(--serif);
-  font-weight:400;
-  font-size:1.75rem;
-  margin-top:2px;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 1.75rem;
+  margin-top: 2px;
+  color: #FFFFFF;
 }
 .profile-s4 {
-  font-size:0.86rem;
-  opacity:0.9;
+  font-size: 0.86rem;
+  opacity: 0.94;
+  color: #FFFFFF;
+  margin-bottom: 0;
 }
 .profile-s5 {
   display:flex;

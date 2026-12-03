@@ -21,8 +21,11 @@
 .atelier-panel h2 { font-family: var(--serif); font-weight: 400; font-size: 1.25rem; margin-bottom: 6px; }
 .atelier-panel h3 { font-family: var(--serif); font-weight: 400; font-size: 1.12rem; margin-bottom: 12px; }
 
-.two-col { display: grid; grid-template-columns: 1.22fr 0.86fr; gap: 26px; align-items: start; }
-.two-col.messages { grid-template-columns: 0.78fr 1.22fr; }
+.two-col { display: grid; grid-template-columns: minmax(0, 1.22fr) minmax(0, 0.86fr); gap: 26px; align-items: start; }
+.two-col > * { min-width: 0; }
+.two-col.messages { grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr); }
+.table-scroll { position: relative; width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--line); border-radius: 6px; }
+.table-scroll .clean-table { min-width: 500px; }
 .side-form-card { background: var(--paper); border: 1px solid var(--line-strong); border-radius: 6px; padding: 22px; }
 .side-form-card form,
 .side-form-card .form-fieldset-clean { display: flex; flex-direction: column; gap: 10px; }
@@ -106,7 +109,7 @@ dialog.edit-dialog::backdrop {
 }
 .rate { color: var(--muted); font-size: 0.76rem; }
 .rate input { width: 86px; padding: 5px 7px; border: 1px solid var(--line-strong); border-radius: 4px; font-weight: 700; }
-.status-select { padding: 5px 8px; border: 1px solid var(--line-strong); border-radius: 4px; font-size: 0.79rem; font-weight: 600; background: var(--paper); }
+.status-select { appearance: none; -webkit-appearance: none; -moz-appearance: none; width: auto; padding: 5px 26px 5px 9px; border: 1px solid var(--line-strong); border-radius: 4px; font-size: 0.79rem; font-weight: 600; background-color: var(--paper); background-image: var(--select-chevron); background-repeat: no-repeat; background-position: right 8px center; background-size: 11px 7px; }
 .pill-btn { border: none; cursor: pointer; }
 
 .budget-meter { height: 10px; margin: 10px 0 18px; background: var(--paper-warm); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
@@ -124,5 +127,13 @@ dialog.edit-dialog::backdrop {
 .send-row { display: flex; gap: 8px; }
 .send-row input { flex: 1; background: var(--paper); }
 
-@media (max-width: 1020px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } .two-col, .two-col.messages { grid-template-columns: 1fr; } }
-@media (max-width: 640px) { .kpi-grid { grid-template-columns: 1fr; } }
+@media (max-width: 1020px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } .two-col, .two-col.messages { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  .dash-main { padding: 20px 14px 96px; }
+  .dash-banner { padding: 18px 16px; }
+  .atelier-tabs { padding: 10px 12px; gap: 6px; }
+  .atelier-panel { padding: 16px 14px; }
+  .side-form-card { padding: 16px; }
+  .kpi-grid, .grid-2 { grid-template-columns: 1fr; }
+  .list-card { flex-wrap: wrap; }
+}

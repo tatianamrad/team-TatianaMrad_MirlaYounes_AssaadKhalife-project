@@ -10,10 +10,10 @@
 {% endblock %}
 
 {% block nav_items %}
-  <li><a href="{{ url_for('public.home') }}" class="nav-btn">Home</a></li>
-  <li><a href="{{ url_for('public.venues_map') }}" class="nav-btn" id="navBrowseVenuesLink" aria-current="page">Browse Venues</a></li>
-  <li><a href="{{ url_for('public.services_directory') }}" class="nav-btn" id="navVendorsLink">Vendors</a></li>
-  <li><a href="{{ url_for('planning.couple_dashboard') }}" class="nav-btn">Planning Dashboard</a></li>
+  <li><a href="{{ url_for('public.home') }}">Home</a></li>
+  <li><a href="{{ url_for('public.venues_map') }}" id="navBrowseVenuesLink" aria-current="page">Browse Venues</a></li>
+  <li><a href="{{ url_for('public.services_directory') }}" id="navVendorsLink">Vendors</a></li>
+  <li><a href="{{ url_for('planning.couple_dashboard') }}">Planning Dashboard</a></li>
 {% endblock %}
 
 {% block main_wrap %}
