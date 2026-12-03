@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}3a2belkon (عقبالكن) — Couple Planning Dashboard{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}" />{% endblock %}
+{% block main_attrs %} class="dash-main"{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">{% endblock %}
 
 {% block nav_items %}
   <li><a href="{{ url_for('public.home') }}" class="nav-btn">Home</a></li>
@@ -10,7 +11,6 @@
 {% endblock %}
 
 {% block content %}
-<main class="dash-main" id="mainContent">
   <header class="dash-banner">
     <div>
       <span class="spaced-caps">Wedding Planning Atelier</span>
@@ -20,7 +20,7 @@
     <div class="row-actions">
       <a href="{{ url_for('public.venues_map') }}" class="preset-tag">Browse Venues</a>
       <a href="{{ url_for('auth.profile_page') }}" class="preset-tag">My Profile</a>
-      <button type="button" class="preset-tag ai-btn" data-action="toggle-ai">✦ Ask 3a2belkon AI</button>
+      <button type="button" class="preset-tag ai-btn" data-action="toggle-ai">Ask 3a2belkon AI</button>
     </div>
   </header>
 
@@ -32,174 +32,194 @@
       <a href="/dashboard?tab=guests" class="at-tab" data-tab="guests">Guest List &amp; RSVP Link</a>
       <a href="/dashboard?tab=budget" class="at-tab" data-tab="budget">USD / LBP Budget &amp; Raaboun</a>
       <a href="/dashboard?tab=bookings" class="at-tab" data-tab="bookings">Bookings</a>
-      <a href="/dashboard?tab=messages" class="at-tab" data-tab="messages">💬 Messages</a>
+      <a href="/dashboard?tab=messages" class="at-tab" data-tab="messages">Messages</a>
     </nav>
 
-    <!-- SHORTLIST -->
-    <section class="atelier-panel active" id="panel-shortlist">
+    <section class="atelier-panel active" id="panel-shortlist" aria-labelledby="shortlistHeading">
       <div class="two-col">
         <div>
-          <h2>Saved Estates &amp; Private Properties</h2>
+          <h2 id="shortlistHeading">Saved Estates &amp; Private Properties</h2>
           <div id="shortlistBox"></div>
         </div>
-        <aside class="side-form-card">
-          <h3>+ Add Custom Venue</h3>
-          <form data-form="venue">
-            <label class="field"><span>Venue or Property Name</span><input name="name" required /></label>
-            <label class="field"><span>Village / District</span><input name="town" placeholder="e.g. Ehden, Zahle" required /></label>
-            <label class="field"><span>Planning Notes</span><input name="notes" /></label>
-            <button type="submit" class="btn-cedar">Save &amp; Plot Venue</button>
+        <aside class="side-form-card" aria-labelledby="addCustomVenueHeading">
+          <h3 id="addCustomVenueHeading">+ Add Custom Venue</h3>
+          <form method="post" action="{{ url_for('planning.shortlist_custom') }}" data-form="venue">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <fieldset class="form-fieldset-clean">
+              <legend class="sr-only">Add custom private venue</legend>
+              <label class="field"><span>Venue or Property Name</span><input type="text" name="name" maxlength="200" required></label>
+              <label class="field"><span>Village / District</span><input type="text" name="town" maxlength="200" placeholder="e.g. Ehden, Zahle" required></label>
+              <label class="field"><span>Planning Notes</span><input type="text" name="notes" maxlength="500"></label>
+              <button type="submit" class="btn-cedar">Save &amp; Plot Venue</button>
+            </fieldset>
           </form>
         </aside>
       </div>
     </section>
 
-    <!-- GUESTS -->
-    <section class="atelier-panel" id="panel-guests">
+    <section class="atelier-panel" id="panel-guests" aria-labelledby="guestsHeading">
       <div class="two-col">
         <div>
           <div class="head-row">
-            <div><h2>Guest List &amp; Headcounts</h2><p class="muted" id="rsvpStats"></p></div>
+            <div><h2 id="guestsHeading">Guest List &amp; Headcounts</h2><p class="muted" id="rsvpStats"></p></div>
             <div>
               <span class="pill pill-green" id="rsvpBadge"></span>
               <div class="row-actions">
                 <button type="button" class="preset-tag" id="rsvpToggle" data-action="toggle-rsvp"></button>
-                <button type="button" class="preset-tag" data-action="rotate-rsvp">↻ Rotate Token</button>
-                <a id="rsvpLink" href="/rsvp/" target="_blank" rel="noopener noreferrer" class="preset-tag">Open RSVP page ↗</a>
+                <button type="button" class="preset-tag" data-action="rotate-rsvp">Rotate Token</button>
+                <a id="rsvpLink" href="/rsvp/" target="_blank" rel="noopener noreferrer" class="preset-tag">Open RSVP page</a>
               </div>
             </div>
           </div>
           <table class="clean-table">
-            <thead><tr><th>Guest</th><th>Phone</th><th>Status</th><th>Seats</th><th>Dietary</th><th></th></tr></thead>
+            <thead><tr><th scope="col">Guest</th><th scope="col">Phone</th><th scope="col">Status</th><th scope="col">Seats</th><th scope="col">Dietary</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
             <tbody id="guestRows"></tbody>
           </table>
         </div>
-        <aside class="side-form-card">
-          <h3>+ Pre-Add Invited Household</h3>
-          <form data-form="guest">
-            <label class="field"><span>Guest Name</span><input name="name" required /></label>
-            <label class="field"><span>Lebanese Phone</span><input name="phone" type="tel" required /></label>
-            <div class="grid-2">
-              <label class="field"><span>Status</span>
-                <select name="status"><option value="pending">Pending</option><option value="attending">Attending</option><option value="declined">Declined</option></select>
-              </label>
-              <label class="field"><span>Plus-Ones (0–10)</span><input name="plus_ones" type="number" min="0" max="10" value="1" /></label>
-            </div>
-            <label class="field"><span>Dietary Notes</span><input name="dietary_notes" /></label>
-            <button type="submit" class="btn-cedar">Add to Guest List</button>
+        <aside class="side-form-card" aria-labelledby="addGuestHeading">
+          <h3 id="addGuestHeading">+ Pre-Add Invited Household</h3>
+          <form method="post" action="{{ url_for('planning.guests_add') }}" data-form="guest">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <fieldset class="form-fieldset-clean">
+              <legend class="sr-only">Add invited guest household</legend>
+              <label class="field"><span>Guest Name</span><input type="text" name="name" maxlength="180" required></label>
+              <label class="field"><span>Lebanese Phone</span><input type="tel" name="phone" autocomplete="tel" maxlength="40" required></label>
+              <div class="grid-2">
+                <label class="field"><span>Status</span>
+                  <select name="status"><option value="pending">Pending</option><option value="attending">Attending</option><option value="declined">Declined</option></select>
+                </label>
+                <label class="field"><span>Plus-Ones (0–10)</span><input name="plus_ones" type="number" min="0" max="10" value="1"></label>
+              </div>
+              <label class="field"><span>Dietary Notes</span><input type="text" name="dietary_notes" maxlength="255"></label>
+              <button type="submit" class="btn-cedar">Add to Guest List</button>
+            </fieldset>
           </form>
         </aside>
       </div>
     </section>
 
-    <!-- BUDGET -->
-    <section class="atelier-panel" id="panel-budget">
+    <section class="atelier-panel" id="panel-budget" aria-labelledby="budgetHeading">
       <div class="two-col">
         <div>
           <div class="head-row">
-            <div><h2>Budget &amp; Raaboun Schedule</h2><strong id="budgetTotals"></strong></div>
-            <label class="rate">1 USD = <input type="number" id="lbpRate" min="1000" step="500" /> LBP</label>
+            <div><h2 id="budgetHeading">Budget &amp; Raaboun Schedule</h2><strong id="budgetTotals"></strong></div>
+            <label class="rate" for="lbpRate">1 USD = <input type="number" id="lbpRate" name="lbp_rate" min="1000" step="500"> LBP</label>
           </div>
-          <div class="budget-meter" id="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="budget-meter-fill" id="meterFill"></div></div>
+          <div class="budget-meter" id="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Budget progress"><div class="budget-meter-fill" id="meterFill"></div></div>
           <table class="clean-table">
-            <thead><tr><th>Category</th><th>Item</th><th id="thEst"></th><th id="thAct"></th><th>Stage</th><th></th></tr></thead>
+            <thead><tr><th scope="col">Category</th><th scope="col">Item</th><th scope="col" id="thEst"></th><th scope="col" id="thAct"></th><th scope="col">Stage</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
             <tbody id="budgetRows"></tbody>
           </table>
         </div>
-        <aside class="side-form-card">
-          <h3>+ Record Quote or Raaboun</h3>
-          <form data-form="budget">
-            <div class="grid-2">
-              <label class="field"><span>Category</span>
-                <select name="category"><option>Venue</option><option>Traiteur / Catering</option><option>Photography &amp; Film</option><option>Zaffe &amp; Entertainment</option><option>Florals &amp; Lighting</option></select>
+        <aside class="side-form-card" aria-labelledby="addBudgetHeading">
+          <h3 id="addBudgetHeading">+ Record Quote or Raaboun</h3>
+          <form method="post" action="{{ url_for('planning.budget_add') }}" data-form="budget">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <fieldset class="form-fieldset-clean">
+              <legend class="sr-only">Record wedding expense or deposit</legend>
+              <div class="grid-2">
+                <label class="field"><span>Category</span>
+                  <select name="category"><option>Venue</option><option>Traiteur / Catering</option><option>Photography &amp; Film</option><option>Zaffe &amp; Entertainment</option><option>Florals &amp; Lighting</option></select>
+                </label>
+                <label class="field"><span>Currency</span>
+                  <select name="currency" id="bCurrency"><option value="USD">USD ($)</option><option value="LBP">LBP (<bdi lang="ar">ل.ل.</bdi>)</option></select>
+                </label>
+              </div>
+              <label class="field"><span>Description</span><input type="text" name="title" maxlength="240" required></label>
+              <div class="grid-2">
+                <label class="field"><span id="bEstLbl">Estimated ($ USD)</span><input name="est" id="bEst" type="number" min="0" placeholder="2500" required></label>
+                <label class="field"><span id="bActLbl">Actual ($ USD)</span><input name="act" id="bAct" type="number" min="0" placeholder="2400" required></label>
+              </div>
+              <label class="field"><span>Payment Status</span>
+                <select name="stage"><option value="Raaboun Paid">Raaboun Paid (<bdi lang="ar">رعبون</bdi>)</option><option value="Settled">Settled</option><option value="Planned">Planned</option></select>
               </label>
-              <label class="field"><span>Currency</span>
-                <select name="currency" id="bCurrency"><option value="USD">USD ($)</option><option value="LBP">LBP (ل.ل.)</option></select>
-              </label>
-            </div>
-            <label class="field"><span>Description</span><input name="title" required /></label>
-            <div class="grid-2">
-              <label class="field"><span id="bEstLbl">Estimated ($ USD)</span><input name="est" id="bEst" type="number" min="0" placeholder="2500" required /></label>
-              <label class="field"><span id="bActLbl">Actual ($ USD)</span><input name="act" id="bAct" type="number" min="0" placeholder="2400" required /></label>
-            </div>
-            <label class="field"><span>Payment Status</span>
-              <select name="stage"><option value="Raaboun Paid">Raaboun Paid (رعبون)</option><option value="Settled">Settled</option><option value="Planned">Planned</option></select>
-            </label>
-            <button type="submit" class="btn-cedar">Add Expense Line</button>
+              <button type="submit" class="btn-cedar">Add Expense Line</button>
+            </fieldset>
           </form>
         </aside>
       </div>
     </section>
 
-    <!-- BOOKINGS -->
-    <section class="atelier-panel" id="panel-bookings">
+    <section class="atelier-panel" id="panel-bookings" aria-labelledby="bookingsHeading">
       <div class="two-col">
         <div>
           <div class="head-row">
-            <h2>Venue &amp; Vendor Bookings</h2>
+            <h2 id="bookingsHeading">Venue &amp; Vendor Bookings</h2>
             <div class="row-actions">
-              <a href="{{ url_for('public.venues_map') }}" class="btn-cedar">📍 Reserve on Map</a>
+              <a href="{{ url_for('public.venues_map') }}" class="btn-cedar">Reserve on Map</a>
               <a href="{{ url_for('public.services_directory') }}" class="btn-ghost">Browse Vendors</a>
             </div>
           </div>
           <table class="clean-table">
-            <thead><tr><th>Type</th><th>Estate / Vendor</th><th>Date</th><th id="thBk"></th><th>Contact</th><th>Status</th><th></th></tr></thead>
+            <thead><tr><th scope="col">Type</th><th scope="col">Estate / Vendor</th><th scope="col">Date</th><th scope="col" id="thBk"></th><th scope="col">Contact</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
             <tbody id="bookingRows"></tbody>
           </table>
         </div>
-        <aside class="side-form-card">
-          <h3>+ Add Custom Provider</h3>
+        <aside class="side-form-card" aria-labelledby="addCustomProviderHeading">
+          <h3 id="addCustomProviderHeading">+ Add Custom Provider</h3>
           <p class="muted">Your own band, florist or vendor. Custom providers don't use 3a2belkon messaging.</p>
-          <form data-form="provider">
-            <label class="field"><span>Provider Name</span><input name="name" required /></label>
-            <label class="field"><span>Service Category</span><input name="category" value="Custom Vendor" required /></label>
-            <label class="field"><span id="provEstLbl">Estimated Quote ($ USD)</span><input name="est" type="number" min="0" value="1200" required /></label>
-            <button type="submit" class="btn-cedar">Save Custom Provider</button>
+          <form method="post" action="{{ url_for('bookings.add_custom_provider_booking') }}" data-form="provider">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <fieldset class="form-fieldset-clean">
+              <legend class="sr-only">Add custom off-platform provider</legend>
+              <label class="field"><span>Provider Name</span><input type="text" name="name" maxlength="180" required></label>
+              <label class="field"><span>Service Category</span><input type="text" name="category" value="Custom Vendor" maxlength="80" required></label>
+              <label class="field"><span id="provEstLbl">Estimated Quote ($ USD)</span><input name="est" type="number" min="0" value="1200" required></label>
+              <button type="submit" class="btn-cedar">Save Custom Provider</button>
+            </fieldset>
           </form>
         </aside>
       </div>
     </section>
 
-    <!-- MESSAGES -->
-    <section class="atelier-panel" id="panel-messages">
+    <section class="atelier-panel" id="panel-messages" aria-labelledby="messagesHeading">
       <div class="two-col messages">
         <div>
-          <h2>Providers &amp; Venues</h2>
+          <h2 id="messagesHeading">Providers &amp; Venues</h2>
           <ul class="roster" id="roster"></ul>
         </div>
-        <aside class="side-form-card">
+        <aside class="side-form-card" aria-labelledby="threadTitle">
           <h3 id="threadTitle">Provider Thread</h3>
           <div class="thread" id="thread" role="log" aria-live="polite"></div>
-          <form data-form="message" class="send-row">
-            <input name="message" id="msgInput" maxlength="600" placeholder="Write your inquiry or Raaboun question..." aria-label="Message" required />
-            <button type="submit" class="btn-cedar">Send</button>
+          <form method="post" action="{{ url_for('bookings.send_provider_message') }}" data-form="message" class="send-row">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <fieldset class="form-fieldset-clean send-row">
+              <legend class="sr-only">Send message to provider</legend>
+              <label for="msgInput" class="sr-only">Message</label>
+              <input type="text" name="message" id="msgInput" maxlength="600" placeholder="Write your inquiry or Raaboun question..." required>
+              <button type="submit" class="btn-cedar">Send</button>
+            </fieldset>
           </form>
         </aside>
       </div>
     </section>
   </div>
-</main>
 
-<button type="button" class="concierge-fab" id="aiFab" data-action="toggle-ai" aria-controls="aiDrawer" aria-expanded="false">✦ Ask 3a2belkon AI</button>
+  <button type="button" class="concierge-fab" id="aiFab" data-action="toggle-ai" aria-controls="aiDrawer" aria-expanded="false">Ask 3a2belkon AI</button>
 
-<aside class="concierge-drawer" id="aiDrawer">
-  <header class="concierge-top">
-    <div><h3>3a2belkon AI Concierge</h3><p id="aiQuota"></p></div>
-    <button type="button" data-action="toggle-ai" aria-label="Close AI concierge">✕</button>
-  </header>
-  <div class="chat-log" id="aiLog" role="log" aria-live="polite">
-    <p class="bubble">Mabrouk! Ask about booking schedules, comparing Traiteurs, or drafting a WhatsApp RSVP message.</p>
-  </div>
-  <div class="concierge-presets">
-    <button type="button" class="preset-tag" data-action="ai-preset" data-prompt="How do Raaboun deposits work in Lebanon?">Raaboun?</button>
-    <button type="button" class="preset-tag" data-action="ai-preset" data-prompt="Should we pay vendors in USD or LBP?">USD vs LBP?</button>
-    <button type="button" class="preset-tag" data-action="ai-preset" data-prompt="Write a WhatsApp RSVP message">WhatsApp RSVP</button>
-  </div>
-  <form data-form="ai">
-    <input id="aiInput" maxlength="300" placeholder="Ask a wedding planning question..." aria-label="Question" />
-    <button type="submit" class="btn-cedar">Ask</button>
-  </form>
-</aside>
+  <aside class="concierge-drawer" id="aiDrawer" aria-labelledby="aiConciergeHeading">
+    <header class="concierge-top">
+      <div><h3 id="aiConciergeHeading">3a2belkon AI Concierge</h3><p id="aiQuota"></p></div>
+      <button type="button" data-action="toggle-ai" aria-label="Close AI concierge">&times;</button>
+    </header>
+    <div class="chat-log" id="aiLog" role="log" aria-live="polite">
+      <p class="bubble">Mabrouk! Ask about booking schedules, comparing Traiteurs, or drafting a WhatsApp RSVP message.</p>
+    </div>
+    <div class="concierge-presets">
+      <button type="button" class="preset-tag" data-action="ai-preset" data-prompt="How do Raaboun deposits work in Lebanon?">Raaboun?</button>
+      <button type="button" class="preset-tag" data-action="ai-preset" data-prompt="Should we pay vendors in USD or LBP?">USD vs LBP?</button>
+      <button type="button" class="preset-tag" data-action="ai-preset" data-prompt="Write a WhatsApp RSVP message">WhatsApp RSVP</button>
+    </div>
+    <form method="post" action="{{ url_for('chat.ai_chat') }}" data-form="ai">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <fieldset class="form-fieldset-clean concierge-form-row">
+        <legend class="sr-only">Ask the AI wedding concierge</legend>
+        <label for="aiInput" class="sr-only">Question</label>
+        <input type="text" id="aiInput" name="prompt" maxlength="300" placeholder="Ask a wedding planning question..." required>
+        <button type="submit" class="btn-cedar">Ask</button>
+      </fieldset>
+    </form>
+  </aside>
 {% endblock %}
 
-{% block extra_js %}<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>{% endblock %}
+{% block extra_js %}<script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>{% endblock %}

@@ -1,112 +1,114 @@
 {% extends "base.html" %}
 {% block title %}Sign In — 3a2belkon (عقْبَالْكُن){% endblock %}
+{% block main_attrs %} class="auth-page-main"{% endblock %}
 {% block extra_css %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
 {% endblock %}
 
 {% block skip_link %}
   <a href="#mainContent" class="skip-link">Skip to sign in</a>
 {% endblock %}
 
-
 {% block content %}
-  <main class="auth-page-main" id="mainContent">
-    {% with messages = get_flashed_messages() %}
-      {% if messages %}
-        {% for msg in messages %}
-          <div class="flash-banner" role="alert">{{ msg }}</div>
-        {% endfor %}
-      {% endif %}
-    {% endwith %}
+  {% with messages = get_flashed_messages() %}
+    {% if messages %}
+      {% for msg in messages %}
+        <div class="flash-banner" role="alert">{{ msg }}</div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
 
-    <div class="auth-layout">
-      <!-- LEFT: SIGN IN / CREATE ACCOUNT CARD -->
-      <section class="auth-card" aria-labelledby="authCardHeading">
-        <div>
-          <span class="spaced-caps">Couple Account</span>
-          <h1 id="authCardHeading" class="auth-s1">
-            Welcome to 3a2belkon
-          </h1>
+  <div class="auth-layout">
+    <section class="auth-card" aria-labelledby="authCardHeading">
+      <div>
+        <span class="spaced-caps">Couple Account</span>
+        <h1 id="authCardHeading" class="auth-s1">Welcome to 3a2belkon</h1>
+      </div>
+
+      <div id="alreadySignedInBox" class="auth-s2" hidden>
+        <p class="auth-s3">
+          <strong id="activeSessionNames"></strong>
+        </p>
+        <div class="auth-s4">
+          <a href="{{ url_for('auth.profile_page') }}" class="auth-s5 btn-cedar">My Profile</a>
+          <a href="{{ url_for('planning.couple_dashboard') }}" class="auth-s5 btn-ghost">Planning Dashboard</a>
         </div>
+      </div>
 
-        <!-- Active Session Box (shown if already logged in) -->
-        <div id="alreadySignedInBox" class="auth-s2">
-          <p class="auth-s3">
-            <strong id="activeSessionNames"></strong>
-          </p>
-          <div class="auth-s4">
-            <a href="{{ url_for('auth.profile_page') }}" class="auth-s5 btn-cedar">My Profile</a>
-            <a href="{{ url_for('planning.couple_dashboard') }}" class="auth-s5 btn-ghost">Planning Dashboard</a>
-          </div>
-        </div>
+      <nav class="auth-mode-tabs" id="authModeTabs" aria-label="Authentication mode">
+        <a href="{{ url_for('auth.auth_page', mode='login') }}" class="auth-mode-tab active" id="tabLoginBtn">Sign In</a>
+        <a href="{{ url_for('auth.auth_page', mode='register') }}" class="auth-mode-tab" id="tabRegisterBtn">Create Account</a>
+      </nav>
 
-        <nav class="auth-mode-tabs" aria-label="Authentication mode">
-          <a href="{{ url_for('auth.auth_page', mode='login') }}" class="auth-mode-tab active" id="tabLoginBtn">Sign In</a>
-          <a href="{{ url_for('auth.auth_page', mode='register') }}" class="auth-mode-tab" id="tabRegisterBtn">Create Account</a>
-        </nav>
+      <div id="loginPanel" class="auth-s6">
+        <a href="{{ url_for('auth.google_login', next=page_bootstrap.nextUrl) }}" class="google-oauth-btn" id="googleLoginBtn">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+            <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+          </svg>
+          <span>Continue with Google</span>
+        </a>
 
-        <!-- LOGIN PANEL -->
-        <div id="loginPanel" class="auth-s6">
-          <a href="{{ url_for('auth.google_login', next=page_bootstrap.nextUrl) }}" class="google-oauth-btn" id="googleLoginBtn">
-            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-              <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
-              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
-              <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
-              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
-            </svg>
-            <span>Continue with Google</span>
-          </a>
+        <div class="auth-divider">or continue with email</div>
 
-          <div class="auth-divider">or continue with email</div>
-
-          <form onsubmit="submitLogin(event)" class="auth-s7">
+        <form id="loginForm" method="post" action="{{ url_for('auth.login') }}" class="auth-s7">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="next" value="{{ page_bootstrap.nextUrl }}">
+          <fieldset class="form-fieldset-clean auth-s7">
+            <legend class="sr-only">Sign in with email and password</legend>
             <div class="field">
               <label for="loginEmail">Email Address</label>
-              <input type="email" id="loginEmail" inputmode="email" autocomplete="email" placeholder="name@example.com" required />
+              <input type="email" id="loginEmail" name="email" inputmode="email" autocomplete="email" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="name@example.com" maxlength="255" required>
             </div>
             <div class="field">
               <label for="loginPassword">Password</label>
-              <input type="password" id="loginPassword" minlength="8" maxlength="128" autocomplete="current-password" placeholder="Enter your password" required />
+              <input type="password" id="loginPassword" name="password" minlength="8" maxlength="128" autocomplete="current-password" placeholder="Enter your password" required>
             </div>
             <button type="submit" class="auth-s8 btn-cedar">Sign In</button>
-          </form>
-        </div>
+          </fieldset>
+        </form>
+      </div>
 
-        <!-- REGISTER PANEL -->
-        <div id="registerPanel" class="auth-s9">
-          <a href="{{ url_for('auth.google_login', next=page_bootstrap.nextUrl) }}" class="google-oauth-btn" id="googleRegisterBtn">
-            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-              <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
-              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
-              <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
-              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
-            </svg>
-            <span>Sign up with Google</span>
-          </a>
+      <div id="registerPanel" class="auth-s9" hidden>
+        <a href="{{ url_for('auth.google_login', next=page_bootstrap.nextUrl) }}" class="google-oauth-btn" id="googleRegisterBtn">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+            <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+          </svg>
+          <span>Sign up with Google</span>
+        </a>
 
-          <div class="auth-divider">or create an account with email</div>
+        <div class="auth-divider">or create an account with email</div>
 
-          <form onsubmit="submitRegister(event)" class="auth-s10">
+        <form id="registerForm" method="post" action="{{ url_for('auth.signup') }}" class="auth-s10">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="next" value="{{ page_bootstrap.nextUrl }}">
+          <fieldset class="form-fieldset-clean auth-s10">
+            <legend class="sr-only">Create a couple account</legend>
             <div class="field">
               <label for="regNames">Couple Names</label>
-              <input type="text" id="regNames" autocomplete="name" placeholder="Layla &amp; Karim" required />
+              <input type="text" id="regNames" name="couple_names" autocomplete="name" maxlength="180" placeholder="Layla &amp; Karim" required>
             </div>
             <div class="field">
               <label for="regEmail">Email Address</label>
-              <input type="email" id="regEmail" inputmode="email" autocomplete="email" placeholder="name@example.com" required />
+              <input type="email" id="regEmail" name="email" inputmode="email" autocomplete="email" autocorrect="off" autocapitalize="none" spellcheck="false" maxlength="255" placeholder="name@example.com" required>
             </div>
             <div class="field">
               <label for="regPassword">Password</label>
-              <input type="password" id="regPassword" minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters" required />
+              <input type="password" id="regPassword" name="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters" required>
             </div>
             <div class="auth-s11">
               <div class="field">
                 <label for="regDate">Preferred Wedding Date</label>
-                <input type="date" id="regDate" value="2027-08-28" required />
+                <input type="date" id="regDate" name="wedding_date" value="2027-08-28" required>
               </div>
               <div class="field">
                 <label for="regCity">Preferred Region</label>
-                <select id="regCity">
+                <select id="regCity" name="city">
                   <option value="Byblos">Byblos</option>
                   <option value="Keserwan">Keserwan</option>
                   <option value="Batroun">Batroun</option>
@@ -118,53 +120,52 @@
             <div class="auth-s12">
               <div class="field">
                 <label for="regBudget">Estimated Budget</label>
-                <input type="number" id="regBudget" value="35000" min="1000" step="500" required />
+                <input type="number" id="regBudget" name="budget_total" value="35000" min="500" step="500" required>
               </div>
               <div class="field">
                 <label for="regCurrency">Currency</label>
-                <select id="regCurrency" onchange="syncRegBudgetCurrency()">
+                <select id="regCurrency" name="currency">
                   <option value="USD">USD ($)</option>
-                  <option value="LBP">LBP (ل.ل.)</option>
+                  <option value="LBP">LBP (<bdi lang="ar">ل.ل.</bdi>)</option>
                 </select>
               </div>
             </div>
             <button type="submit" class="auth-s8 btn-cedar">Create Couple Account</button>
-          </form>
-        </div>
-      </section>
+          </fieldset>
+        </form>
+      </div>
+    </section>
 
-      <!-- RIGHT: EDITORIAL BENEFITS ASIDE -->
-      <aside class="auth-aside" aria-labelledby="atelierBenefitsHeading">
-        <div class="auth-s13">
-          <span class="spaced-caps">Your Private Wedding Atelier</span>
-          <h2 id="atelierBenefitsHeading" class="auth-s14">
-            Plan Every Detail Across Lebanon in One Place
-          </h2>
-          <p class="auth-s15">
-            Explore historic estates on our <a href="{{ url_for('public.venues_map') }}" class="auth-s16">interactive venue map</a> anytime, then sign in to save your shortlist, message venues and contracted vendors directly on 3a2belkon, and organize your celebration.
-          </p>
-
-          <ul class="auth-s17">
-            <li class="auth-s18">
-              <strong class="auth-s19">Shortlist &amp; Family Estates:</strong> Save historic châteaux, coastal terraces, or pin your own private family property.
-            </li>
-            <li class="auth-s18">
-              <strong class="auth-s19">Direct 3a2belkon Messaging:</strong> Discuss availability, catering packages, and schedules with approved Traiteurs, Photographers, and Zaffe troupes.
-            </li>
-            <li class="auth-s18">
-              <strong class="auth-s19">USD &amp; LBP Budget + Guest RSVPs:</strong> Track deposits in US Dollars or Lebanese Pounds and share your private wedding invitation link.
-            </li>
-          </ul>
-        </div>
-
-        <p class="auth-s20">
-          Invited as a wedding guest? Use the personal invitation link shared by the couple to submit your RSVP—no account needed.
+    <aside class="auth-aside" aria-labelledby="atelierBenefitsHeading">
+      <div class="auth-s13">
+        <span class="spaced-caps">Your Private Wedding Atelier</span>
+        <h2 id="atelierBenefitsHeading" class="auth-s14">
+          Plan Every Detail Across Lebanon in One Place
+        </h2>
+        <p class="auth-s15">
+          Explore historic estates on our <a href="{{ url_for('public.venues_map') }}" class="auth-s16">interactive venue map</a> anytime, then sign in to save your shortlist, message venues and contracted vendors directly on 3a2belkon, and organize your celebration.
         </p>
-      </aside>
-    </div>
-  </main>
+
+        <ul class="auth-s17">
+          <li class="auth-s18">
+            <strong class="auth-s19">Shortlist &amp; Family Estates:</strong> Save historic châteaux, coastal terraces, or pin your own private family property.
+          </li>
+          <li class="auth-s18">
+            <strong class="auth-s19">Direct 3a2belkon Messaging:</strong> Discuss availability, catering packages, and schedules with approved Traiteurs, Photographers, and Zaffe troupes.
+          </li>
+          <li class="auth-s18">
+            <strong class="auth-s19">USD &amp; LBP Budget + Guest RSVPs:</strong> Track deposits in US Dollars or Lebanese Pounds and share your private wedding invitation link.
+          </li>
+        </ul>
+      </div>
+
+      <p class="auth-s20">
+        Invited as a wedding guest? Use the personal invitation link shared by the couple to submit your RSVP—no account needed.
+      </p>
+    </aside>
+  </div>
 {% endblock %}
 
 {% block extra_js %}
-  <script src="{{ url_for('static', filename='js/auth.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/auth.js') }}" defer></script>
 {% endblock %}

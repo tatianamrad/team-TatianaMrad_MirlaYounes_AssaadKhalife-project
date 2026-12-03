@@ -2,7 +2,7 @@
 {% block title %}3a2belkon (عقْبَالْكُن) — Lebanese Wedding Venues Map{% endblock %}
 {% block body_attrs %} class="map-viewport-body"{% endblock %}
 {% block extra_css %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/map.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/map.css') }}">
 {% endblock %}
 
 {% block skip_link %}
@@ -16,26 +16,28 @@
   <li><a href="{{ url_for('planning.couple_dashboard') }}" class="nav-btn">Planning Dashboard</a></li>
 {% endblock %}
 
-{% block content %}
-  <!-- TOP FILTER BAR -->
-  <section class="map-filter-strip" aria-labelledby="mapFilterHeading">
+{% block main_wrap %}
+  <search class="map-filter-strip" aria-labelledby="mapFilterHeading">
     <h1 id="mapFilterHeading" class="sr-only">Lebanese Wedding Venue Filters</h1>
     <div class="map-filter-wrap">
-      <form id="domainSearchForm" method="get" action="{{ url_for('public.venues_map') }}" onsubmit="submitDomainSearch(event)">
-        <div class="map-filter-main-row">
+      <form id="domainSearchForm" method="get" action="{{ url_for('public.venues_map') }}">
+        <fieldset class="form-fieldset-clean map-filter-main-row">
+          <legend class="sr-only">Search and filter venues or contracted vendors</legend>
           <div class="map-filter-controls" id="filterBarAnchor">
-            <div class="map-search-box" onclick="focusDomainInput(event)">
+            <div class="map-search-box" id="mapSearchBoxWrap">
               <label for="domainSearchInput" class="sr-only">Search venues or vendors</label>
               <input
                 type="search"
                 id="domainSearchInput"
+                name="search_text"
                 class="map-search-input"
                 autocomplete="off"
+                autocorrect="off"
+                autocapitalize="none"
+                spellcheck="false"
                 placeholder="Search venues or vendors"
-                oninput="onDomainInputType()"
-                onkeydown="onDomainInputKeydown(event)"
-              />
-              <input type="hidden" name="q" id="compiledDomainQueryInput" value="" />
+              >
+              <input type="hidden" name="q" id="compiledDomainQueryInput" value="">
             </div>
 
             <div class="filter-pills-row" id="filterPillsRow" role="group" aria-label="Filter categories">
@@ -52,32 +54,29 @@
           </div>
 
           <output class="map-result-count" id="domainMatchSummary">0 venues</output>
-        </div>
+        </fieldset>
       </form>
 
       <div class="active-filters-bar" id="activeFiltersBar" aria-label="Active filters">
         <div id="inlineDomainChips" class="active-filter-chips"></div>
-        <button type="button" class="clear-all-link" id="clearAllFiltersBtn" onclick="clearAllDomainRules()">Clear all</button>
+        <button type="button" class="clear-all-link" id="clearAllFiltersBtn">Clear all</button>
       </div>
     </div>
-  </section>
+  </search>
 
-  <!-- FULL-VIEW INTERACTIVE MAP STAGE -->
   <main class="fullmap-stage" id="mainContent">
     <div class="slippy-tiles-layer" id="slippyTilesLayer" aria-hidden="true"></div>
     <div class="map-s5 map-attribution">
-      Map data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors &middot; Imagery &copy; Esri
+      Map data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors &middot; Imagery &copy; Esri
     </div>
 
     <div class="slippy-interact-surface" id="slippyInteractSurface" aria-label="Interactive Lebanon wedding venues map — drag to pan, scroll to zoom"></div>
 
-    <!-- Essential Map View Controls Only -->
     <div class="map-top-left-bar" role="toolbar" aria-label="Map view controls">
-      <button type="button" class="map-float-btn" onclick="toggleMapType()" id="gmapTypeBtn">Satellite</button>
-      <button type="button" class="map-float-btn" onclick="resetLebanonOverview()">Reset View</button>
+      <button type="button" class="map-float-btn" id="gmapTypeBtn" data-action="toggle-map-type">Satellite</button>
+      <button type="button" class="map-float-btn" id="resetLebanonBtn" data-action="reset-map-view">Reset View</button>
     </div>
-    
-    <!-- What the pin colours mean (same colours as renderMapPins: red, green, brown) -->
+
     <ul class="map-legend" aria-label="What the pin colours mean">
       <li><span class="map-legend-dot map-legend-dot--ours" aria-hidden="true"></span>On 3a2belkon: calendar, vendors &amp; prices</li>
       <li><span class="map-legend-dot map-legend-dot--online" aria-hidden="true"></span>Found online: not on 3a2belkon yet</li>
@@ -86,48 +85,43 @@
       {% endif %}
     </ul>
 
-    <!-- Minimal +/- Zoom Pill -->
     <div class="map-zoom-pill" role="group" aria-label="Map zoom controls">
-      <button type="button" class="zoom-btn" onclick="stepMapZoom(1)" aria-label="Zoom in" title="Zoom In">+</button>
-      <button type="button" class="zoom-btn" onclick="stepMapZoom(-1)" aria-label="Zoom out" title="Zoom Out">-</button>
+      <button type="button" class="zoom-btn" data-action="step-map-zoom" data-delta="1" aria-label="Zoom in" title="Zoom In">+</button>
+      <button type="button" class="zoom-btn" data-action="step-map-zoom" data-delta="-1" aria-label="Zoom out" title="Zoom Out">-</button>
     </div>
 
-    <!-- Plotted Pins Layer -->
     <div class="gmap-pins-layer" id="gmapPinsLayer" aria-label="Plotted Lebanese wedding venue pins"></div>
 
-    <!-- RIGHT-SIDE RELATED INFO TAB -->
     <aside class="venue-right-tab" id="venueRightTab" aria-label="Selected venue details and calendar" aria-live="polite">
       <header class="right-tab-header">
         <div>
           <span class="map-s6 spaced-caps" id="rtRegionSetting"></span>
           <h2 id="rtVenueName" class="map-s7"></h2>
         </div>
-        <button type="button" class="map-s8 btn-ghost" aria-label="Close venue info tab" onclick="closeVenueRightTab()">Close</button>
+        <button type="button" class="map-s8 btn-ghost" id="closeRightTabBtn" data-action="close-right-tab" aria-label="Close venue info tab">Close</button>
       </header>
       <div class="right-tab-scroll" id="venueRightTabBody"></div>
     </aside>
 
-    <!-- BOTTOM CENTER BUTTON TO PULL UP VENUE LIST -->
     <button
       type="button"
       id="pullUpBottomBtn"
       class="pullup-bottom-btn"
       aria-expanded="false"
       aria-controls="pullUpListSheet"
-      onclick="setPullUpListOpen(true)"
+      data-action="open-pullup-list"
     >
       View Venues in List (6)
     </button>
 
-    <!-- PULL-UP LIST SHEET -->
     <section class="pullup-list-sheet" id="pullUpListSheet" aria-labelledby="pullUpSheetHeading">
       <header class="pullup-sheet-header">
         <div class="map-s9">
           <h2 id="pullUpSheetHeading" class="map-s10">Directory List View</h2>
-          <button type="button" class="preset-tag" id="sheetVenuesTabBtn" onclick="switchListDirectoryMode('venues')">Lebanese Venues (<span id="sheetVenueCount">6</span>)</button>
-          <button type="button" class="preset-tag" id="sheetVendorsTabBtn" onclick="switchListDirectoryMode('vendors')">Contracted Vendors (<span id="sheetVendorCount">12</span>)</button>
+          <button type="button" class="preset-tag is-active-sheet-tab" id="sheetVenuesTabBtn" data-action="switch-dir-mode" data-mode="venues">Lebanese Venues (<span id="sheetVenueCount">6</span>)</button>
+          <button type="button" class="preset-tag" id="sheetVendorsTabBtn" data-action="switch-dir-mode" data-mode="vendors">Contracted Vendors (<span id="sheetVendorCount">12</span>)</button>
         </div>
-        <button type="button" class="map-s11 btn-cedar" onclick="setPullUpListOpen(false)">
+        <button type="button" class="map-s11 btn-cedar" data-action="close-pullup-list">
           Return to Full Map
         </button>
       </header>
@@ -138,25 +132,23 @@
     </section>
   </main>
 
-  <!-- In-Page Couple Sign In / Register Popup Modal -->
-  <div class="backdrop" id="authPopupModal" onclick="if(event.target===this)closeAuthPopupModal()">
+  <div class="backdrop" id="authPopupModal">
     <section class="map-s12 modal" role="dialog" aria-modal="true" aria-labelledby="authPopupTitle">
       <header class="modal-top">
         <div>
           <span class="map-s6 spaced-caps">3a2belkon Account</span>
           <h2 id="authPopupTitle" class="map-s13">Sign In to Continue</h2>
         </div>
-        <button type="button" class="map-s14 btn-ghost" aria-label="Close sign in dialog" onclick="closeAuthPopupModal()">x</button>
+        <button type="button" class="map-s14 btn-ghost" data-action="close-auth-popup" aria-label="Close sign in dialog">x</button>
       </header>
       <div class="map-s15 modal-body">
         <div class="map-s16" role="tablist" aria-label="Sign in or create account">
-          <button type="button" id="popTabLoginBtn" role="tab" aria-selected="true" onclick="switchAuthPopupMode('login')" class="map-s17">Sign In</button>
-          <button type="button" id="popTabRegisterBtn" role="tab" aria-selected="false" onclick="switchAuthPopupMode('register')" class="map-s18">Create Account</button>
+          <button type="button" id="popTabLoginBtn" role="tab" aria-selected="true" data-action="switch-popup-mode" data-mode="login" class="map-s17 is-active-pop-tab">Sign In</button>
+          <button type="button" id="popTabRegisterBtn" role="tab" aria-selected="false" data-action="switch-popup-mode" data-mode="register" class="map-s18">Create Account</button>
         </div>
 
-        <div id="popAuthError" role="alert" class="map-s19"></div>
+        <div id="popAuthError" role="alert" class="map-s19" hidden></div>
 
-        <!-- SIGN IN PANEL -->
         <div id="popLoginPanel" class="map-s20">
           <a href="{{ url_for('auth.google_login', next='/map') }}" class="map-s21">
             <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
@@ -168,21 +160,24 @@
             <span>Continue with Google</span>
           </a>
           <p class="map-s22">— or sign in with email —</p>
-          <form onsubmit="submitPopupLogin(event)" class="map-s23">
-            <div class="field">
-              <label for="popLoginEmail">Email Address</label>
-              <input type="email" id="popLoginEmail" inputmode="email" autocomplete="email" placeholder="name@example.com" required />
-            </div>
-            <div class="field">
-              <label for="popLoginPassword">Password</label>
-              <input type="password" id="popLoginPassword" minlength="8" maxlength="128" autocomplete="current-password" placeholder="Enter your password" required />
-            </div>
-            <button type="submit" class="map-s24 btn-cedar" id="popLoginSubmitBtn">Sign In &amp; Continue</button>
+          <form id="popupLoginForm" method="post" action="{{ url_for('auth.login') }}" class="map-s23">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <fieldset class="form-fieldset-clean map-s23">
+              <legend class="sr-only">Sign in to continue</legend>
+              <div class="field">
+                <label for="popLoginEmail">Email Address</label>
+                <input type="email" id="popLoginEmail" name="email" inputmode="email" autocomplete="email" autocorrect="off" autocapitalize="none" spellcheck="false" maxlength="255" placeholder="name@example.com" required>
+              </div>
+              <div class="field">
+                <label for="popLoginPassword">Password</label>
+                <input type="password" id="popLoginPassword" name="password" minlength="8" maxlength="128" autocomplete="current-password" placeholder="Enter your password" required>
+              </div>
+              <button type="submit" class="map-s24 btn-cedar" id="popLoginSubmitBtn">Sign In &amp; Continue</button>
+            </fieldset>
           </form>
         </div>
 
-        <!-- REGISTER PANEL -->
-        <div id="popRegisterPanel" class="map-s25">
+        <div id="popRegisterPanel" class="map-s25" hidden>
           <a href="{{ url_for('auth.google_login', next='/map') }}" class="map-s21">
             <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
               <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
@@ -192,74 +187,85 @@
             </svg>
             <span>Sign up with Google</span>
           </a>
-          <form onsubmit="submitPopupRegister(event)" class="map-s23">
-            <div class="field">
-              <label for="popRegNames">Couple Names</label>
-              <input type="text" id="popRegNames" autocomplete="name" placeholder="Layla &amp; Karim" required />
-            </div>
-            <div class="field">
-              <label for="popRegEmail">Email Address</label>
-              <input type="email" id="popRegEmail" inputmode="email" autocomplete="email" placeholder="name@example.com" required />
-            </div>
-            <div class="field">
-              <label for="popRegPassword">Password</label>
-              <input type="password" id="popRegPassword" minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters" required />
-            </div>
-            <div class="map-s26">
+          <form id="popupRegisterForm" method="post" action="{{ url_for('auth.signup') }}" class="map-s23">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <fieldset class="form-fieldset-clean map-s23">
+              <legend class="sr-only">Create couple account</legend>
               <div class="field">
-                <label for="popRegDate">Preferred Wedding Date</label>
-                <input type="date" id="popRegDate" value="2027-08-28" required />
+                <label for="popRegNames">Couple Names</label>
+                <input type="text" id="popRegNames" name="couple_names" autocomplete="name" maxlength="180" placeholder="Layla &amp; Karim" required>
               </div>
               <div class="field">
-                <label for="popRegCity">Preferred Region</label>
-                <input type="text" id="popRegCity" list="popRegionsList" value="Byblos" required />
-                <datalist id="popRegionsList">
-                  <option value="Byblos"></option>
-                  <option value="Keserwan"></option>
-                  <option value="Batroun"></option>
-                  <option value="Beirut"></option>
-                  <option value="Mount Lebanon"></option>
-                </datalist>
+                <label for="popRegEmail">Email Address</label>
+                <input type="email" id="popRegEmail" name="email" inputmode="email" autocomplete="email" autocorrect="off" autocapitalize="none" spellcheck="false" maxlength="255" placeholder="name@example.com" required>
               </div>
-            </div>
-            <div class="field">
-              <label for="popRegBudget">Estimated Budget (USD)</label>
-              <input type="number" id="popRegBudget" value="35000" min="1000" step="500" required />
-            </div>
-            <button type="submit" class="map-s24 btn-cedar" id="popRegSubmitBtn">Create Account &amp; Continue</button>
+              <div class="field">
+                <label for="popRegPassword">Password</label>
+                <input type="password" id="popRegPassword" name="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters" required>
+              </div>
+              <div class="map-s26">
+                <div class="field">
+                  <label for="popRegDate">Preferred Wedding Date</label>
+                  <input type="date" id="popRegDate" name="wedding_date" value="2027-08-28" required>
+                </div>
+                <div class="field">
+                  <label for="popRegCity">Preferred Region</label>
+                  <input type="text" id="popRegCity" name="city" list="popRegionsList" value="Byblos" maxlength="80" required>
+                  <datalist id="popRegionsList">
+                    <option value="Byblos"></option>
+                    <option value="Keserwan"></option>
+                    <option value="Batroun"></option>
+                    <option value="Beirut"></option>
+                    <option value="Mount Lebanon"></option>
+                  </datalist>
+                </div>
+              </div>
+              <div class="field">
+                <label for="popRegBudget">Estimated Budget (USD)</label>
+                <input type="number" id="popRegBudget" name="budget_total" value="35000" min="500" step="500" required>
+              </div>
+              <button type="submit" class="map-s24 btn-cedar" id="popRegSubmitBtn">Create Account &amp; Continue</button>
+            </fieldset>
           </form>
         </div>
       </div>
     </section>
   </div>
 
-  <!-- Exclusive In-Platform Provider Messaging Dialog -->
-  <div class="backdrop" id="providerChatModal" onclick="if(event.target===this)closeProviderChatModal()">
+  <div class="backdrop" id="providerChatModal">
     <section class="modal" role="dialog" aria-modal="true" aria-labelledby="provChatTitle">
       <header class="modal-top">
         <div>
           <span class="map-s6 spaced-caps">3a2belkon Messaging</span>
           <h2 id="provChatTitle" class="map-s10">Message Provider</h2>
         </div>
-        <button type="button" class="map-s14 btn-ghost" aria-label="Close provider messaging dialog" onclick="closeProviderChatModal()">x</button>
+        <button type="button" class="map-s14 btn-ghost" data-action="close-provider-chat" aria-label="Close provider messaging dialog">x</button>
       </header>
       <div class="map-s15 modal-body">
         <p class="map-s27">
           All vendor inquiries, quotes, and terms are communicated inside 3a2belkon and saved to your private Dashboard.
         </p>
         <div id="provChatLog" role="log" aria-live="polite" class="map-s28"></div>
-        <form onsubmit="submitProviderChatOnMap(event)" class="map-s29">
-          <label for="providerChatInput" class="sr-only">Write your message to this provider on 3a2belkon</label>
-          <input type="text" id="providerChatInput" maxlength="600" placeholder="Ask about date availability or guest packages..." required class="map-s30" />
-          <button type="submit" class="btn-cedar" id="sendProvMsgBtn">Send</button>
+        <form id="providerChatForm" method="post" action="{{ url_for('bookings.send_provider_message') }}" class="map-s29">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <fieldset class="form-fieldset-clean map-s29">
+            <legend class="sr-only">Send provider inquiry</legend>
+            <label for="providerChatInput" class="sr-only">Write your message to this provider on 3a2belkon</label>
+            <input type="text" id="providerChatInput" name="message" maxlength="600" placeholder="Ask about date availability or guest packages..." required class="map-s30">
+            <button type="submit" class="btn-cedar" id="sendProvMsgBtn">Send</button>
+          </fieldset>
         </form>
       </div>
     </section>
   </div>
 {% endblock %}
 
-{% block footer %}{% endblock %}
+{% block footer %}
+<footer class="map-slim-footer">
+  <p>This website is created for educational purposes only, as part of the GIN446 — Web Programming course, School of Engineering, USEK.</p>
+</footer>
+{% endblock %}
 
 {% block extra_js %}
-  <script src="{{ url_for('static', filename='js/map.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/map.js') }}" defer></script>
 {% endblock %}

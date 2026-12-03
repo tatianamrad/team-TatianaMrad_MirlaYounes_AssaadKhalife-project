@@ -1,20 +1,20 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="csrf-token" content="{{ csrf_token }}">
   <title>{% block title %}3a2belkon · عقبالكن — Lebanese Wedding Planning{% endblock %}</title>
 
-  {# Fonts: Cormorant Garamond (headings), Jost (text), Amiri (Arabic) #}
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Jost:wght@400;500;600&display=swap" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&amp;family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&amp;family=Jost:wght@400;500;600&amp;display=swap">
 
-  {# style.css keeps the other pages (dashboard, map, auth...) working; theme.css re-colours everything #}
   {% block base_stylesheet %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   {% endblock %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
   {% block extra_css %}{% endblock %}
 </head>
 <body{% block body_attrs %}{% endblock %}>
@@ -22,10 +22,8 @@
   <a href="#mainContent" class="skip-link">Skip to main content</a>
   {% endblock %}
 
-  {# Values used by the header on every page #}
   {% set boot = page_bootstrap if page_bootstrap is defined else {} %}
-  {% set csrf = boot.get('csrfToken', '') %}
- 
+  {% set csrf = boot.get('csrfToken', csrf_token) %}
   {% set signed_in = current_user is defined and current_user and current_user.wedding %}
 
   {% block header %}
@@ -37,21 +35,20 @@
 
       <a href="{{ url_for('public.home') }}" class="lx-logo" aria-label="3a2belkon home">
         <span class="lx-logo-latin">3a2belkon</span>
-        <span class="lx-logo-sub"><span class="lx-logo-arabic" lang="ar">عقبالكن</span> · LEBANON</span>
+        <span class="lx-logo-sub"><bdi class="lx-logo-arabic" lang="ar">عقبالكن</bdi> · LEBANON</span>
       </a>
 
       <div class="lx-header-right">
         {% block header_right %}
-        {# USD / LBP switch: on every page except the home page #}
         {% if request.endpoint != 'public.home' %}
         <div class="currency-switch" role="group" aria-label="Display currency">
           <button type="button" class="curr-btn" data-curr="USD">$ USD</button>
-          <button type="button" class="curr-btn" data-curr="LBP">LBP ل.ل.</button>
+          <button type="button" class="curr-btn" data-curr="LBP">LBP <bdi lang="ar">ل.ل.</bdi></button>
         </div>
         {% endif %}
         <div class="header-auth-slot" id="headerAccountSlot">
           {% if signed_in %}
-                     {% set name_parts = current_user.wedding.couple_names.replace('&', ' ').replace('+', ' ').split() %}
+            {% set name_parts = current_user.wedding.couple_names.replace('&', ' ').replace('+', ' ').split() %}
             <a href="{{ url_for('planning.couple_dashboard') }}" class="lx-account">
               <span class="lx-avatar" aria-hidden="true">{{ ((name_parts[0][0] if name_parts else '3') ~ (name_parts[1][0] if name_parts|length > 1 else '')) | upper }}</span>
               <span class="lx-link-btn">{{ current_user.wedding.couple_names }}</span>
@@ -66,7 +63,6 @@
     </div>
   </header>
 
-  {# Side menu (opens with the ☰ button) #}
   <div class="lx-drawer-backdrop" id="lxBackdrop" hidden></div>
   <aside class="lx-drawer" id="lxDrawer" aria-label="Main menu" hidden>
     <div class="lx-drawer-head">
@@ -89,11 +85,11 @@
 
       <p class="lx-drawer-label">Plan your wedding {% if not signed_in %}<span class="lx-lock-note">· free account</span>{% endif %}</p>
       <ul class="lx-drawer-list">
-        {% for label, tab in [('Planning dashboard', ''), ('Venue shortlist', 'shortlist'), ('Guest list &amp; RSVP', 'guests'), ('Budget (USD / LBP)', 'budget'), ('Venue &amp; vendor bookings', 'bookings')] %}
+        {% for label, tab in [('Planning dashboard', ''), ('Venue shortlist', 'shortlist'), ('Guest list & RSVP', 'guests'), ('Budget (USD / LBP)', 'budget'), ('Venue & vendor bookings', 'bookings')] %}
           {% set target = '/dashboard' ~ ('?tab=' ~ tab if tab else '') %}
           <li>
             <a href="{{ target if signed_in else url_for('auth.auth_page', mode='register', next=target) }}">
-              {{ label | safe }}{% if not signed_in %} <span class="lx-lock" aria-label="Sign up needed">&#128274;</span>{% endif %}
+              {{ label }}{% if not signed_in %} <span class="lx-lock" aria-label="Sign up needed">&#128274;</span>{% endif %}
             </a>
           </li>
         {% endfor %}
@@ -105,7 +101,7 @@
         <a href="{{ url_for('auth.profile_page') }}">My profile</a>
         {% if csrf %}
         <form method="post" action="{{ url_for('auth.logout') }}">
-          <input type="hidden" name="csrf_token" value="{{ csrf }}" />
+          <input type="hidden" name="csrf_token" value="{{ csrf }}">
           <button type="submit" class="lx-text-btn">Sign out</button>
         </form>
         {% endif %}
@@ -116,27 +112,30 @@
     </div>
   </aside>
   {% endblock %}
-    {# Welcome message after signing in / signing up (sent by flash(..., "welcome") in blueprints/auth.py) #}
+
   {% if request.endpoint not in ('auth.auth_page', 'auth.profile_page') %}
     {% with welcome = get_flashed_messages(category_filter=['welcome']) %}
       {% if welcome %}
-      <div class="lx-welcome" role="status">
+      <div class="lx-welcome" id="lxWelcomeBanner" role="status">
         {% for message in welcome %}<p>{{ message }}</p>{% endfor %}
-        <button type="button" class="lx-welcome-close" aria-label="Close message" onclick="this.parentElement.remove()">&times;</button>
+        <button type="button" class="lx-welcome-close" id="lxWelcomeCloseBtn" aria-label="Close message">&times;</button>
       </div>
       {% endif %}
     {% endwith %}
   {% endif %}
-  <main id="mainContent">
+
+  {% block main_wrap %}
+  <main id="mainContent"{% block main_attrs %}{% endblock %}>
     {% block content %}{% endblock %}
   </main>
+  {% endblock %}
 
   {% block footer %}
   <footer class="lx-footer">
     <div class="lx-footer-inner">
       <div class="lx-footer-brand">
         <span class="lx-logo-latin">3a2belkon</span>
-        <span class="lx-logo-arabic" lang="ar">عقبالكن</span>
+        <bdi class="lx-logo-arabic" lang="ar">عقبالكن</bdi>
         <p>{% block footer_note %}Lebanese venues, contracted vendors and wedding planning in one place.{% endblock %}</p>
       </div>
       <div>
@@ -153,6 +152,7 @@
       </div>
     </div>
     <p class="lx-footer-legal">Dates and prices are confirmed directly with each venue and vendor. 3a2belkon takes no online payments.</p>
+    <p class="lx-footer-disclaimer">This website is created for educational purposes only, as part of the GIN446 — Web Programming course, School of Engineering, USEK.</p>
   </footer>
   {% endblock %}
 
@@ -163,11 +163,11 @@
   {% block bootstrap_scripts %}
   {% if page_bootstrap is defined %}
   <script id="pageBootstrap" type="application/json">{{ page_bootstrap | tojson }}</script>
-  <script src="{{ url_for('static', filename='utils.js') }}"></script>
+  <script src="{{ url_for('static', filename='utils.js') }}" defer></script>
   {% endif %}
   {% endblock %}
 
-  <script src="{{ url_for('static', filename='js/site.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/site.js') }}" defer></script>
   {% block extra_js %}{% endblock %}
 </body>
 </html>

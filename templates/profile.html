@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}My Profile — 3a2belkon (عقبالكن){% endblock %}
+{% block main_attrs %} class="profile-main"{% endblock %}
 {% block extra_css %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/profile.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/profile.css') }}">
 {% endblock %}
 
 {% block skip_link %}
@@ -10,64 +11,65 @@
 
 {% block header_right %}
   <div class="currency-switch" role="group" aria-label="Display currency">
-    <button type="button" class="curr-btn active" data-curr="USD" onclick="setProfileCurrency('USD')">$ USD</button>
-    <button type="button" class="curr-btn" data-curr="LBP" onclick="setProfileCurrency('LBP')">LBP ل.ل.</button>
+    <button type="button" class="curr-btn active" data-curr="USD">$ USD</button>
+    <button type="button" class="curr-btn" data-curr="LBP">LBP <bdi lang="ar">ل.ل.</bdi></button>
   </div>
   <div class="header-auth-slot" id="headerAccountSlot"></div>
 {% endblock %}
 
 {% block content %}
-  <main class="profile-main" id="mainContent">
-    {% with messages = get_flashed_messages() %}
-      {% if messages %}
-        {% for msg in messages %}
-          <div role="alert" class="profile-s1">{{ msg }}</div>
-        {% endfor %}
-      {% endif %}
-    {% endwith %}
+  {% with messages = get_flashed_messages() %}
+    {% if messages %}
+      {% for msg in messages %}
+        <div role="alert" class="profile-s1">{{ msg }}</div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
 
-    <header class="profile-hero-card">
-      <div class="profile-hero-left">
-        <span class="profile-avatar-lg" id="profAvatarInitials" aria-hidden="true"></span>
-        <div>
-          <span class="profile-s2 spaced-caps">Couple Profile &amp; Account</span>
-          <h1 id="profHeroName" class="profile-s3"></h1>
-          <p id="profHeroSub" class="profile-s4"></p>
-        </div>
+  <header class="profile-hero-card">
+    <div class="profile-hero-left">
+      <span class="profile-avatar-lg" id="profAvatarInitials" aria-hidden="true"></span>
+      <div>
+        <span class="profile-s2 spaced-caps">Couple Profile &amp; Account</span>
+        <h1 id="profHeroName" class="profile-s3"></h1>
+        <p id="profHeroSub" class="profile-s4"></p>
       </div>
-      <div class="profile-s5">
-        <a href="{{ url_for('planning.couple_dashboard') }}" class="profile-s6 preset-tag">Open Planning Dashboard</a>
-        <a href="{{ url_for('public.venues_map') }}" class="profile-s6 preset-tag">Browse Venues</a>
+    </div>
+    <div class="profile-s5">
+      <a href="{{ url_for('planning.couple_dashboard') }}" class="profile-s6 preset-tag">Open Planning Dashboard</a>
+      <a href="{{ url_for('public.venues_map') }}" class="profile-s6 preset-tag">Browse Venues</a>
+    </div>
+  </header>
+
+  <div class="profile-grid">
+    <section class="profile-card" aria-labelledby="weddingDetailsHeading">
+      <div>
+        <h2 id="weddingDetailsHeading">Wedding &amp; Couple Details</h2>
+        <p class="profile-s7">Update your names, celebration date, region, and target wedding budget.</p>
       </div>
-    </header>
 
-    <div class="profile-grid">
-      <!-- LEFT: WEDDING & PROFILE DETAILS -->
-      <section class="profile-card" aria-labelledby="weddingDetailsHeading">
-        <div>
-          <h2 id="weddingDetailsHeading">Wedding &amp; Couple Details</h2>
-          <p class="profile-s7">Update your names, celebration date, region, and target wedding budget.</p>
-        </div>
-
-        <form onsubmit="saveProfileDetails(event)" class="profile-s8">
+      <form id="profileDetailsForm" method="post" action="{{ url_for('planning.wedding_update') }}" class="profile-s8">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <fieldset class="form-fieldset-clean profile-s8">
+          <legend class="sr-only">Wedding and couple details</legend>
           <div class="field">
             <label for="profCoupleNames">Couple Names</label>
-            <input type="text" id="profCoupleNames" autocomplete="name" required />
+            <input type="text" id="profCoupleNames" name="couple_names" autocomplete="name" maxlength="180" required>
           </div>
 
           <div class="field">
             <label for="profEmailReadonly">Account Email</label>
-            <input type="email" id="profEmailReadonly" autocomplete="email" readonly class="profile-s9" />
+            <input type="email" id="profEmailReadonly" name="email_readonly" autocomplete="email" readonly class="profile-s9">
           </div>
 
           <div class="profile-s10">
             <div class="field">
               <label for="profWeddingDate">Celebration Date</label>
-              <input type="date" id="profWeddingDate" required />
+              <input type="date" id="profWeddingDate" name="wedding_date" required>
             </div>
             <div class="field">
               <label for="profRegion">Preferred Region</label>
-              <select id="profRegion">
+              <select id="profRegion" name="city">
                 <option value="Byblos">Byblos</option>
                 <option value="Keserwan">Keserwan</option>
                 <option value="Batroun">Batroun</option>
@@ -80,13 +82,13 @@
           <div class="profile-s11">
             <div class="field">
               <label for="profBudget">Target Total Budget</label>
-              <input type="number" id="profBudget" min="500" step="500" required />
+              <input type="number" id="profBudget" name="budget_total" min="500" step="500" required>
             </div>
             <div class="field">
               <label for="profBudgetCurrency">Currency</label>
-              <select id="profBudgetCurrency" onchange="syncProfBudgetCurrency()">
+              <select id="profBudgetCurrency" name="currency">
                 <option value="USD">USD ($)</option>
-                <option value="LBP">LBP (ل.ل.)</option>
+                <option value="LBP">LBP (<bdi lang="ar">ل.ل.</bdi>)</option>
               </select>
             </div>
           </div>
@@ -94,61 +96,64 @@
           <div class="profile-s12">
             <button type="submit" class="btn-cedar" id="saveProfBtn">Save Changes</button>
           </div>
-        </form>
+        </fieldset>
+      </form>
+    </section>
+
+    <div class="profile-s13">
+      <section class="profile-card" aria-labelledby="connectedHeading">
+        <h2 id="connectedHeading">Connected Sign-In</h2>
+        <div class="connected-row">
+          <div class="profile-s14">
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+              <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+            </svg>
+            <div>
+              <strong class="profile-s15">Google Account</strong>
+              <div id="googleLinkSubtext" class="profile-s16"></div>
+            </div>
+          </div>
+          <div id="googleLinkAction"></div>
+        </div>
+
+        <div class="profile-s17">
+          <label for="profRsvpUrlInput" class="profile-s18">Private Guest RSVP Link</label>
+          <p class="profile-s19">Share this invitation link with your guests to collect attendance and dietary preferences.</p>
+          <div class="profile-s20">
+            <input type="url" id="profRsvpUrlInput" name="rsvp_url_readonly" readonly class="profile-s21">
+            <button type="button" class="profile-s22 btn-ghost" id="copyRsvpLinkBtn">Copy Link</button>
+          </div>
+        </div>
       </section>
 
-      <!-- RIGHT: SIGN-IN METHODS, PASSWORD & INVITATION LINK -->
-      <div class="profile-s13">
-        <section class="profile-card" aria-labelledby="connectedHeading">
-          <h2 id="connectedHeading">Connected Sign-In</h2>
-          <div class="connected-row">
-            <div class="profile-s14">
-              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-                <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
-                <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
-                <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
-                <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
-              </svg>
-              <div>
-                <strong class="profile-s15">Google Account</strong>
-                <div id="googleLinkSubtext" class="profile-s16"></div>
-              </div>
-            </div>
-            <div id="googleLinkAction"></div>
-          </div>
-
-          <div class="profile-s17">
-            <strong class="profile-s18">Private Guest RSVP Link</strong>
-            <p class="profile-s19">Share this invitation link with your guests to collect attendance and dietary preferences.</p>
-            <div class="profile-s20">
-              <input type="text" id="profRsvpUrlInput" readonly aria-label="Your guest RSVP invitation link" class="profile-s21" />
-              <button type="button" class="profile-s22 btn-ghost" onclick="copyRsvpLink()">Copy Link</button>
-            </div>
-          </div>
-        </section>
-
-        <section class="profile-card" aria-labelledby="securityHeading">
-          <h2 id="securityHeading">Password &amp; Security</h2>
-          <form onsubmit="submitPasswordChange(event)" class="profile-s23">
+      <section class="profile-card" aria-labelledby="securityHeading">
+        <h2 id="securityHeading">Password &amp; Security</h2>
+        <form id="profilePasswordForm" method="post" action="{{ url_for('auth.update_password') }}" class="profile-s23">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <fieldset class="form-fieldset-clean profile-s23">
+            <legend class="sr-only">Update account password</legend>
             <div class="field" id="currentPwFieldWrap">
               <label for="profCurrentPw">Current Password</label>
-              <input type="password" id="profCurrentPw" autocomplete="current-password" placeholder="Enter current password" />
+              <input type="password" id="profCurrentPw" name="current_password" autocomplete="current-password" placeholder="Enter current password">
             </div>
             <div class="field">
               <label for="profNewPw" id="profNewPwLabel">New Password</label>
-              <input type="password" id="profNewPw" minlength="8" maxlength="128" autocomplete="new-password" placeholder="Minimum 8 characters" required />
+              <input type="password" id="profNewPw" name="new_password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="Minimum 8 characters" required>
             </div>
             <div class="profile-s24">
-              <button type="button" class="profile-s25 btn-ghost" onclick="signOutEverywhere('/')">Sign Out</button>
+              <button type="button" class="profile-s25 btn-ghost" id="profileSignOutBtn">Sign Out</button>
               <button type="submit" class="btn-cedar" id="savePwBtn">Update Password</button>
             </div>
-          </form>
-        </section>
-      </div>
+          </fieldset>
+        </form>
+      </section>
     </div>
-  </main>
+  </div>
 {% endblock %}
 
 {% block extra_js %}
-  <script src="{{ url_for('static', filename='js/profile.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/profile.js') }}" defer></script>
 {% endblock %}

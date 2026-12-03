@@ -1,44 +1,35 @@
 {% extends "base.html" %}
-{# 3-step sign-up (like Zola): photo on the left, one step at a time on the right.
-   Step 1 Get started -> Step 2 The basics -> Step 3 Finish up.
-   Opened by /auth?mode=register when nobody is signed in (see auth_page in blueprints/auth.py). #}
 {% block title %}Create your account · 3a2belkon{% endblock %}
 {% block body_attrs %} class="lx-signup"{% endblock %}
 
-{# No site header or footer on this page, so nothing distracts from signing up #}
 {% block header %}{% endblock %}
-{% block footer %}{% endblock %}
 
 {% block extra_css %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/signup_steps.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/signup_steps.css') }}">
 {% endblock %}
 
 {% block content %}
 <div class="su-page">
-
-  <!-- LEFT: photo that changes with each step -->
   <aside class="su-photo" id="suPhoto" aria-hidden="true">
-    <div class="su-photo-inner" id="suPhotoInner">
+    <div class="su-photo-inner su-photo--step-1" id="suPhotoInner">
       <p class="su-photo-text" id="suPhotoText"></p>
       <p class="su-photo-logo">3a2belkon</p>
     </div>
   </aside>
 
-  <!-- RIGHT: the steps -->
-  <section class="su-side">
-    <button type="button" class="su-top-link su-back" id="suBack" onclick="goToStep(step - 1)" hidden>&larr; Back</button>
-    <a href="/" class="su-top-link su-close" id="suClose" aria-label="Close and go to the home page">&times;</a>
+  <section class="su-side" aria-label="Account registration wizard">
+    <button type="button" class="su-top-link su-back" id="suBack" hidden>&larr; Back</button>
+    <a href="{{ url_for('public.home') }}" class="su-top-link su-close" id="suClose" aria-label="Close and go to the home page">&times;</a>
 
     <div class="su-box">
       <ol class="su-progress" aria-label="Sign-up steps">
-        <li data-step="1"><span class="su-num">1</span><span class="su-label">Get started</span></li>
+        <li data-step="1" aria-current="step"><span class="su-num">1</span><span class="su-label">Get started</span></li>
         <li data-step="2"><span class="su-num">2</span><span class="su-label">The basics</span></li>
         <li data-step="3"><span class="su-num">3</span><span class="su-label">Finish up</span></li>
       </ol>
 
-      <!-- STEP 1: where are you in the planning? -->
       <div class="su-step" id="suStep1">
-        <h1>Welcome! Where are you in the planning?</h1>
+        <h1 tabindex="-1">Welcome! Where are you in the planning?</h1>
         <p class="su-lead">Whether you just said yes or the zaffe is already booked, we've got you.</p>
         <div class="su-choices" role="group" aria-label="Where are you in the planning?">
           <button type="button" class="su-choice" data-stage="engaged" aria-pressed="false">
@@ -58,22 +49,22 @@
             Almost there, just the final details
           </button>
         </div>
-        <button type="button" class="su-next" id="suNext1" onclick="goToStep(2)" disabled>Next</button>
+        <button type="button" class="su-next" id="suNext1" disabled>Next</button>
       </div>
 
-      <!-- STEP 2: names + date -->
       <div class="su-step" id="suStep2" hidden>
-        <h1>Every love story starts with the basics</h1>
-        <div class="su-grid">
-          <div class="su-field"><label for="suFirst">First name</label><input id="suFirst" autocomplete="given-name" maxlength="60"></div>
-          <div class="su-field"><label for="suLast">Last name</label><input id="suLast" autocomplete="family-name" maxlength="60"></div>
-          <div class="su-field"><label for="suPartnerFirst">Partner's first name</label><input id="suPartnerFirst" maxlength="60"></div>
-          <div class="su-field"><label for="suPartnerLast">Partner's last name</label><input id="suPartnerLast" maxlength="60"></div>
-          <div class="su-field"><label for="suDate">Wedding date <small>(you can change it later)</small></label><input type="date" id="suDate"></div>
-          <label class="su-check"><input type="checkbox" id="suUndecided"> We're still deciding</label>
+        <h1 tabindex="-1">Every love story starts with the basics</h1>
+        <fieldset class="form-fieldset-clean su-grid">
+          <legend class="sr-only">Couple names, wedding date, and estimated budget</legend>
+          <div class="su-field"><label for="suFirst">First name</label><input type="text" id="suFirst" name="first_name" autocomplete="given-name" maxlength="60" required></div>
+          <div class="su-field"><label for="suLast">Last name</label><input type="text" id="suLast" name="last_name" autocomplete="family-name" maxlength="60" required></div>
+          <div class="su-field"><label for="suPartnerFirst">Partner's first name</label><input type="text" id="suPartnerFirst" name="partner_first_name" maxlength="60" required></div>
+          <div class="su-field"><label for="suPartnerLast">Partner's last name</label><input type="text" id="suPartnerLast" name="partner_last_name" maxlength="60" required></div>
+          <div class="su-field"><label for="suDate">Wedding date <small>(you can change it later)</small></label><input type="date" id="suDate" name="wedding_date"></div>
+          <label class="su-check" for="suUndecided"><input type="checkbox" id="suUndecided" name="undecided_date"> We're still deciding</label>
           <div class="su-field su-wide">
-            <label>Estimated budget <small>(you can change it later)</small></label>
-            <div class="su-choices su-choices--budget" id="suBudgetChoices" role="group" aria-label="Estimated budget">
+            <span class="su-group-label" id="suBudgetGroupLbl">Estimated budget <small>(you can change it later)</small></span>
+            <div class="su-choices su-choices--budget" id="suBudgetChoices" role="group" aria-labelledby="suBudgetGroupLbl">
               <button type="button" class="su-choice" data-budget="15000" aria-pressed="false">Under $20,000</button>
               <button type="button" class="su-choice" data-budget="30000" aria-pressed="false">$20,000 – $35,000</button>
               <button type="button" class="su-choice" data-budget="45000" aria-pressed="false">$35,000 – $50,000</button>
@@ -81,14 +72,13 @@
               <button type="button" class="su-choice" data-budget="35000" aria-pressed="false">Not sure yet</button>
             </div>
           </div>
-        </div>
+        </fieldset>
         <p class="su-note">All fields required</p>
-        <button type="button" class="su-next" id="suNext2" onclick="goToStep(3)" disabled>Next</button>
+        <button type="button" class="su-next" id="suNext2" disabled>Next</button>
       </div>
 
-      <!-- STEP 3: account -->
       <div class="su-step" id="suStep3" hidden>
-        <h1>Lovely! Now let's save your details</h1>
+        <h1 tabindex="-1">Lovely! Now let's save your details</h1>
         <a class="su-google" href="{{ url_for('auth.google_login', next=page_bootstrap.nextUrl) }}">
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
             <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
@@ -99,11 +89,13 @@
           Continue with Google
         </a>
         <p class="su-or">or</p>
-        <form onsubmit="submitSignup(event)">
-          <div class="su-grid">
-            <div class="su-field su-wide"><label for="suEmail">Email</label><input type="email" id="suEmail" autocomplete="email" maxlength="255"></div>
-            <div class="su-field su-wide"><label for="suPassword">Password <small>(8 or more characters)</small></label><input type="password" id="suPassword" autocomplete="new-password" minlength="8" maxlength="128"></div>
-          </div>
+        <form id="suSignupForm" method="post" action="{{ url_for('auth.signup') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <fieldset class="form-fieldset-clean su-grid">
+            <legend class="sr-only">Account email and password</legend>
+            <div class="su-field su-wide"><label for="suEmail">Email</label><input type="email" id="suEmail" name="email" autocomplete="email" autocorrect="off" autocapitalize="none" spellcheck="false" maxlength="255" required></div>
+            <div class="su-field su-wide"><label for="suPassword">Password <small>(8 or more characters)</small></label><input type="password" id="suPassword" name="password" autocomplete="new-password" minlength="8" maxlength="128" required></div>
+          </fieldset>
           <button type="submit" class="su-next" id="suNext3" disabled>Let's go</button>
         </form>
       </div>
@@ -114,6 +106,12 @@
 </div>
 {% endblock %}
 
+{% block footer %}
+<footer class="su-slim-footer">
+  <p>This website is created for educational purposes only, as part of the GIN446 — Web Programming course, School of Engineering, USEK.</p>
+</footer>
+{% endblock %}
+
 {% block extra_js %}
-<script src="{{ url_for('static', filename='js/signup_steps.js') }}"></script>
+<script src="{{ url_for('static', filename='js/signup_steps.js') }}" defer></script>
 {% endblock %}

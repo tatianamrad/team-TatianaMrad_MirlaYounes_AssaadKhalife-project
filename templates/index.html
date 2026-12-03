@@ -10,38 +10,41 @@
 {% set photographers = providers | selectattr('cat', 'equalto', 'photographer') | list %}
 {% set zaffes = providers | selectattr('cat', 'equalto', 'zaffe') | list %}
 
-{# ---------- 1. HERO: full-width wedding photo ---------- #}
 <section class="lx-hero" aria-labelledby="heroTitle">
   <div class="lx-hero-inner">
-    <p class="lx-hero-arabic" lang="ar">عقبالكن</p>
-    <h1 id="heroTitle">Your Lebanese wedding,<br /><em>planned with grace.</em></h1>
+    <p class="lx-hero-arabic"><bdi lang="ar">عقبالكن</bdi></p>
+    <h1 id="heroTitle">Your Lebanese wedding,<br><em>planned with grace.</em></h1>
     <p class="lx-hero-lead">
       Discover venues across Lebanon, see which traiteurs, photographers and Zaffe troupes they work with,
       check open dates, and plan everything in one place.
     </p>
 
-    {# Search: where + what. Works without JavaScript (goes to /venues); site.js sends vendor searches to /services. #}
-    <form class="lx-search" id="lxSearch" method="get" action="{{ url_for('public.venues_directory') }}">
-      <label class="lx-search-field">
-        <span>Where</span>
-        <select name="region">
-          <option value="">All of Lebanon</option>
-          {% for r in ['Beirut', 'Mount Lebanon', 'Keserwan', 'Byblos', 'Batroun'] %}
-          <option value="{{ r }}">{{ r }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <label class="lx-search-field">
-        <span>Looking for</span>
-        <select name="looking_for">
-          <option value="venues">Venues</option>
-          <option value="traiteur">Traiteurs</option>
-          <option value="photographer">Photographers</option>
-          <option value="zaffe">Zaffe &amp; Dabke</option>
-        </select>
-      </label>
-      <button type="submit" class="lx-btn lx-btn-blush">Search</button>
-    </form>
+    <search aria-label="Search venues and vendors across Lebanon">
+      <form class="lx-search" id="lxSearch" method="get" action="{{ url_for('public.venues_directory') }}">
+        <fieldset class="form-fieldset-clean lx-search-fieldset">
+          <legend class="sr-only">Filter by region and category</legend>
+          <label class="lx-search-field" for="lxSearchRegion">
+            <span>Where</span>
+            <select id="lxSearchRegion" name="region">
+              <option value="">All of Lebanon</option>
+              {% for r in ['Beirut', 'Mount Lebanon', 'Keserwan', 'Byblos', 'Batroun'] %}
+              <option value="{{ r }}">{{ r }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label class="lx-search-field" for="lxSearchWhat">
+            <span>Looking for</span>
+            <select id="lxSearchWhat" name="looking_for">
+              <option value="venues">Venues</option>
+              <option value="traiteur">Traiteurs</option>
+              <option value="photographer">Photographers</option>
+              <option value="zaffe">Zaffe &amp; Dabke</option>
+            </select>
+          </label>
+          <button type="submit" class="lx-btn lx-btn-blush">Search</button>
+        </fieldset>
+      </form>
+    </search>
 
     <div class="lx-hero-actions">
       {% if signed_in %}
@@ -54,7 +57,6 @@
   </div>
 </section>
 
-{# ---------- 2. YOUR WEDDING TEAM: the 4 categories from the proposal ---------- #}
 <section class="lx-section" aria-labelledby="teamTitle">
   <header class="lx-section-head">
     <p class="lx-eyebrow">Your wedding team</p>
@@ -67,13 +69,13 @@
       ('Venues', 'Hotels, châteaux, gardens and seaside terraces', boot.get('venueCount', 0), 'venues', url_for('public.venues_directory'), 'venue'),
       ('Traiteurs', 'Caterers approved by each venue', traiteurs | length, 'traiteurs', url_for('public.services_directory', category='traiteur'), 'traiteur'),
       ('Photographers', 'Photo and film teams', photographers | length, 'photographers', url_for('public.services_directory', category='photographer'), 'photographer'),
-      ('Zaffe &amp; Dabke', 'Troupes for your grand entrance', zaffes | length, 'troupes', url_for('public.services_directory', category='zaffe'), 'zaffe'),
+      ('Zaffe & Dabke', 'Troupes for your grand entrance', zaffes | length, 'troupes', url_for('public.services_directory', category='zaffe'), 'zaffe'),
     ] %}
     {% for title, sub, count, unit, href, img in cards %}
     <a class="lx-card" href="{{ href }}">
-      <span class="lx-card-img lx-img-{{ img }}" role="img" aria-label="{{ title | striptags }}"></span>
+      <span class="lx-card-img lx-img-{{ img }}" role="img" aria-label="{{ title }}"></span>
       <span class="lx-card-body">
-        <span class="lx-card-title">{{ title | safe }}</span>
+        <span class="lx-card-title">{{ title }}</span>
         <span class="lx-card-sub">{{ sub }}</span>
         <span class="lx-card-count">{{ count }} {{ unit }} &rarr;</span>
       </span>
@@ -82,7 +84,6 @@
   </div>
 </section>
 
-{# ---------- 3. PLANNING TOOLS: need a free account ---------- #}
 <section class="lx-section" aria-labelledby="toolsTitle">
   <header class="lx-section-head">
     <p class="lx-eyebrow">Plan in one place</p>
@@ -92,8 +93,8 @@
 
   <div class="lx-tools">
     {% set tools = [
-      ('Guest list &amp; RSVP', 'Add guests, share one private RSVP link, and see live headcounts and dietary notes for your traiteur.', 'guests'),
-      ('Budget in USD &amp; LBP', 'Track every expense, estimate vs actual, and which deposits are paid.', 'budget'),
+      ('Guest list & RSVP', 'Add guests, share one private RSVP link, and see live headcounts and dietary notes for your traiteur.', 'guests'),
+      ('Budget in USD & LBP', 'Track every expense, estimate vs actual, and which deposits are paid.', 'budget'),
       ('Venue dates', 'See booked dates on each venue’s calendar and request an open one.', 'bookings'),
       ('Vendor requests', 'Send booking requests to traiteurs, photographers and Zaffe troupes and track their status.', 'bookings'),
       ('Venue shortlist', 'Save venues you love, or add a family property that isn’t listed.', 'shortlist'),
@@ -102,7 +103,7 @@
     {% for title, text, tab in tools %}
       {% set target = '/dashboard' ~ ('?tab=' ~ tab if tab else '') %}
       <a class="lx-tool" href="{{ target if signed_in else url_for('auth.auth_page', mode='register', next=target) }}">
-        <span class="lx-tool-title">{{ title | safe }}</span>
+        <span class="lx-tool-title">{{ title }}</span>
         <span class="lx-tool-text">{{ text }}</span>
         <span class="lx-tool-cta">{{ 'Open' if signed_in else 'Sign up to use' }} &rarr;</span>
       </a>
@@ -110,7 +111,6 @@
   </div>
 </section>
 
-{# ---------- 4. HOW IT WORKS ---------- #}
 <section class="lx-section" aria-labelledby="howTitle">
   <header class="lx-section-head">
     <p class="lx-eyebrow">How it works</p>
@@ -128,5 +128,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{{ url_for('static', filename='js/home.js') }}"></script>
+<script src="{{ url_for('static', filename='js/home.js') }}" defer></script>
 {% endblock %}
