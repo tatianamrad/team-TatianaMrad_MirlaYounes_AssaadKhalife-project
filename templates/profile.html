@@ -21,7 +21,7 @@
   {% with messages = get_flashed_messages() %}
     {% if messages %}
       {% for msg in messages %}
-        <div role="alert" class="profile-s1">{{ msg }}</div>
+        <p role="alert" class="profile-s1">{{ msg }}</p>
       {% endfor %}
     {% endif %}
   {% endwith %}
@@ -88,7 +88,7 @@
               <label for="profBudgetCurrency">Currency</label>
               <select id="profBudgetCurrency" name="currency">
                 <option value="USD">USD ($)</option>
-                <option value="LBP">LBP (<bdi lang="ar">ل.ل.</bdi>)</option>
+                <option value="LBP">LBP (&#x2068;ل.ل.&#x2069;)</option>
               </select>
             </div>
           </div>
@@ -113,7 +113,7 @@
             </svg>
             <div>
               <strong class="profile-s15">Google Account</strong>
-              <div id="googleLinkSubtext" class="profile-s16"></div>
+              <p id="googleLinkSubtext" class="profile-s16"></p>
             </div>
           </div>
           <div id="googleLinkAction"></div>

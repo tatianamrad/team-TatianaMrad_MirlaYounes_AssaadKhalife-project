@@ -154,7 +154,7 @@
         if (data.ok) {
           const goTo = stage === "venue" && (!app.nextUrl || app.nextUrl === "/dashboard")
             ? "/map"
-            : (data.redirectUrl || "/dashboard");
+            : safeInternalPath(data.redirectUrl, "/dashboard");
           window.location.assign(goTo);
         } else {
           toast(data.error || "Could not create your account.");

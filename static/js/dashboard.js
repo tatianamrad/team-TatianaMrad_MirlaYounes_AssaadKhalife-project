@@ -109,11 +109,23 @@
     document.querySelectorAll(".atelier-panel").forEach(p => p.classList.toggle("active", p.id === `panel-${tab}`));
   }
 
+  function setCurrencyFieldLabel(id, prefix, lbp) {
+    const el = byId(id);
+    if (!el) {
+      return;
+    }
+    if (lbp) {
+      el.replaceChildren(`${prefix} (LBP `, domEl("bdi", { lang: "ar" }, "ل.ل."), ")");
+    } else {
+      el.textContent = `${prefix} ($ USD)`;
+    }
+  }
+
   function syncPlaceholders() {
     const lbp = byId("bCurrency").value === "LBP";
     const r = lbp ? app.lbpRate : 1;
-    setText("bEstLbl", lbp ? "Estimated (LBP ل.ل.)" : "Estimated ($ USD)");
-    setText("bActLbl", lbp ? "Actual (LBP ل.ل.)" : "Actual ($ USD)");
+    setCurrencyFieldLabel("bEstLbl", "Estimated", lbp);
+    setCurrencyFieldLabel("bActLbl", "Actual", lbp);
     byId("bEst").placeholder = String(2500 * r);
     byId("bAct").placeholder = String(2400 * r);
   }
@@ -291,7 +303,7 @@
 
     // Bookings
     setText("thBk", `Est. (${app.currency})`);
-    setText("provEstLbl", isLbp() ? "Estimated Quote (LBP ل.ل.)" : "Estimated Quote ($ USD)");
+    setCurrencyFieldLabel("provEstLbl", "Estimated Quote", isLbp());
 
     setTableRows(
       "bookingRows",
@@ -422,8 +434,8 @@
       return;
     }
     const lbp = currEl.value === "LBP";
-    setText("beEstLbl", lbp ? "Estimated (LBP ل.ل.)" : "Estimated ($ USD)");
-    setText("beActLbl", lbp ? "Actual (LBP ل.ل.)" : "Actual ($ USD)");
+    setCurrencyFieldLabel("beEstLbl", "Estimated", lbp);
+    setCurrencyFieldLabel("beActLbl", "Actual", lbp);
   }
 
   function openModalDialog(id) {

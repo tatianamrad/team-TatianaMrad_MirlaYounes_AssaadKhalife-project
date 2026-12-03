@@ -78,6 +78,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  margin: 0;
+  max-width: none;
   color: var(--muted);
   font-size: 0.76rem;
 }
@@ -100,6 +102,7 @@
 }
 
 .flash-banner {
+  max-width: none;
   padding: 11px 15px;
   border-radius: 6px;
   background: var(--booked-bg);

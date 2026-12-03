@@ -66,9 +66,9 @@
 
   <main class="fullmap-stage" id="mainContent">
     <div class="slippy-tiles-layer" id="slippyTilesLayer" aria-hidden="true"></div>
-    <div class="map-s5 map-attribution">
+    <p class="map-s5 map-attribution">
       Map data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors &middot; Imagery &copy; Esri
-    </div>
+    </p>
 
     <div class="slippy-interact-surface" id="slippyInteractSurface" aria-label="Interactive Lebanon wedding venues map — drag to pan, scroll to zoom"></div>
 
@@ -147,7 +147,7 @@
           <button type="button" id="popTabRegisterBtn" role="tab" aria-selected="false" data-action="switch-popup-mode" data-mode="register" class="map-s18">Create Account</button>
         </div>
 
-        <div id="popAuthError" role="alert" class="map-s19" hidden></div>
+        <p id="popAuthError" role="alert" class="map-s19" hidden></p>
 
         <div id="popLoginPanel" class="map-s20">
           <a href="{{ url_for('auth.google_login', next='/map') }}" class="map-s21">

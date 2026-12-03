@@ -63,7 +63,43 @@ const months = (() => {
   return list;
 })();
 
-// ---------- Safe DOM Construction Helpers (zero innerHTML) ----------
+// ---------- Safe DOM Construction & URL Scheme Guards (zero innerHTML) ----------
+const SAFE_URL_PROTOCOLS = new Set(["http:", "https:", "mailto:", "tel:"]);
+const URL_ATTRS = new Set(["href", "src", "action", "formaction", "xlink:href"]);
+
+function safeUrl(raw) {
+  const trimmed = String(raw === null || raw === undefined ? "" : raw).trim();
+  if (!trimmed) {
+    return "#";
+  }
+  if (trimmed.startsWith("#") || trimmed.startsWith("?")) {
+    return trimmed;
+  }
+  if (trimmed.startsWith("//") || trimmed.startsWith("/\\") || trimmed.includes("\\")) {
+    return "#";
+  }
+  try {
+    const parsed = new URL(trimmed, window.location.origin);
+    return SAFE_URL_PROTOCOLS.has(parsed.protocol) ? trimmed : "#";
+  } catch (_err) {
+    return "#";
+  }
+}
+
+function safeInternalPath(raw, fallback = "/") {
+  const trimmed = String(raw === null || raw === undefined ? "" : raw).trim();
+  if (
+    !trimmed ||
+    !trimmed.startsWith("/") ||
+    trimmed.startsWith("//") ||
+    trimmed.startsWith("/\\") ||
+    trimmed.includes("\\")
+  ) {
+    return fallback;
+  }
+  return trimmed;
+}
+
 function appendChildren(parent, children) {
   for (const child of children) {
     if (Array.isArray(child)) {
@@ -82,7 +118,7 @@ function domEl(tag, attrs, ...children) {
   const node = document.createElement(tag);
   if (attrs && typeof attrs === "object") {
     for (const [key, val] of Object.entries(attrs)) {
-      if (val === null || val === undefined || val === false) {
+      if (val === null || val === undefined || val === false || /^on/i.test(key)) {
         continue;
       }
       if (key === "className") {
@@ -103,6 +139,8 @@ function domEl(tag, attrs, ...children) {
         node[key] = Boolean(val);
       } else if (key === "value") {
         node.value = String(val);
+      } else if (URL_ATTRS.has(key.toLowerCase())) {
+        node.setAttribute(key, safeUrl(val));
       } else {
         node.setAttribute(key, val === true ? "" : String(val));
       }
@@ -117,9 +155,10 @@ function svgEl(tag, attrs, ...children) {
   const node = document.createElementNS(ns, tag);
   if (attrs && typeof attrs === "object") {
     for (const [key, val] of Object.entries(attrs)) {
-      if (val !== null && val !== undefined && val !== false) {
-        node.setAttribute(key, String(val));
+      if (val === null || val === undefined || val === false || /^on/i.test(key)) {
+        continue;
       }
+      node.setAttribute(key, URL_ATTRS.has(key.toLowerCase()) ? safeUrl(val) : String(val));
     }
   }
   for (const child of children) {
@@ -266,9 +305,10 @@ async function apiPost(path, body) {
 }
 
 async function signOutEverywhere(nextDest) {
-  const { data } = await apiPost("/logout", { next: nextDest || "/" });
+  const fallback = safeInternalPath(nextDest, "/");
+  const { data } = await apiPost("/logout", { next: fallback });
   if (data.ok) {
-    window.location.assign(data.redirectUrl || nextDest || "/");
+    window.location.assign(safeInternalPath(data.redirectUrl, fallback));
   } else {
     toast(data.error || "Could not sign out.");
   }

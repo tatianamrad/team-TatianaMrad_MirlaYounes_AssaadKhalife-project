@@ -26,7 +26,7 @@
 
   <section class="kpi-grid" id="kpiGrid" aria-label="Planning summary"></section>
 
-  <div class="atelier-box">
+  <section class="atelier-box" aria-label="Wedding planning workspace">
     <nav class="atelier-tabs" aria-label="Dashboard sections">
       <a href="/dashboard?tab=shortlist" class="at-tab active" data-tab="shortlist">Shortlist &amp; Custom Venues</a>
       <a href="/dashboard?tab=guests" class="at-tab" data-tab="guests">Guest List &amp; RSVP Link</a>
@@ -72,6 +72,7 @@
             </div>
           </div>
           <table class="clean-table">
+            <caption class="sr-only">Invited guest households and RSVP headcounts</caption>
             <thead><tr><th scope="col">Guest</th><th scope="col">Phone</th><th scope="col">Status</th><th scope="col">Seats</th><th scope="col">Dietary</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
             <tbody id="guestRows"></tbody>
           </table>
@@ -107,6 +108,7 @@
           </div>
           <div class="budget-meter" id="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Budget progress"><div class="budget-meter-fill" id="meterFill"></div></div>
           <table class="clean-table">
+            <caption class="sr-only">Wedding budget items and Raaboun payment schedule</caption>
             <thead><tr><th scope="col">Category</th><th scope="col">Item</th><th scope="col" id="thEst"></th><th scope="col" id="thAct"></th><th scope="col">Stage</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
             <tbody id="budgetRows"></tbody>
           </table>
@@ -122,7 +124,7 @@
                   <select name="category"><option>Venue</option><option>Traiteur / Catering</option><option>Photography &amp; Film</option><option>Zaffe &amp; Entertainment</option><option>Florals &amp; Lighting</option></select>
                 </label>
                 <label class="field"><span>Currency</span>
-                  <select name="currency" id="bCurrency"><option value="USD">USD ($)</option><option value="LBP">LBP (<bdi lang="ar">ل.ل.</bdi>)</option></select>
+                  <select name="currency" id="bCurrency"><option value="USD">USD ($)</option><option value="LBP">LBP (&#x2068;ل.ل.&#x2069;)</option></select>
                 </label>
               </div>
               <label class="field"><span>Description</span><input type="text" name="title" maxlength="240" required></label>
@@ -131,7 +133,7 @@
                 <label class="field"><span id="bActLbl">Actual ($ USD)</span><input name="act" id="bAct" type="number" min="0" placeholder="2400" required></label>
               </div>
               <label class="field"><span>Payment Status</span>
-                <select name="stage"><option value="Raaboun Paid">Raaboun Paid (<bdi lang="ar">رعبون</bdi>)</option><option value="Settled">Settled</option><option value="Planned">Planned</option></select>
+                <select name="stage"><option value="Raaboun Paid">Raaboun Paid (&#x2068;رعبون&#x2069;)</option><option value="Settled">Settled</option><option value="Planned">Planned</option></select>
               </label>
               <button type="submit" class="btn-cedar">Add Expense Line</button>
             </fieldset>
@@ -151,6 +153,7 @@
             </div>
           </div>
           <table class="clean-table">
+            <caption class="sr-only">Venue and vendor booking requests</caption>
             <thead><tr><th scope="col">Type</th><th scope="col">Estate / Vendor</th><th scope="col">Date</th><th scope="col" id="thBk"></th><th scope="col">Contact</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
             <tbody id="bookingRows"></tbody>
           </table>
@@ -193,7 +196,7 @@
         </aside>
       </div>
     </section>
-  </div>
+  </section>
 
   <button type="button" class="concierge-fab" id="aiFab" data-action="toggle-ai" aria-controls="aiDrawer" aria-expanded="false">Ask 3a2belkon AI</button>
 
@@ -293,7 +296,7 @@
           <label class="field"><span>Currency</span>
             <select name="currency" id="beCurrency">
               <option value="USD">USD ($)</option>
-              <option value="LBP">LBP (<bdi lang="ar">ل.ل.</bdi>)</option>
+              <option value="LBP">LBP (&#x2068;ل.ل.&#x2069;)</option>
             </select>
           </label>
         </div>
@@ -304,7 +307,7 @@
         </div>
         <label class="field"><span>Payment Status</span>
           <select name="stage" id="beStage">
-            <option value="Raaboun Paid">Raaboun Paid (<bdi lang="ar">رعبون</bdi>)</option>
+            <option value="Raaboun Paid">Raaboun Paid (&#x2068;رعبون&#x2069;)</option>
             <option value="Settled">Settled</option>
             <option value="Planned">Planned</option>
           </select>

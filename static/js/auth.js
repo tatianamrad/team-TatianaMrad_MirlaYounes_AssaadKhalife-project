@@ -95,7 +95,7 @@
     const password = document.getElementById("loginPassword").value || "";
     const { data } = await apiPost("/login", { email, password, next: app.nextUrl });
     if (data.ok) {
-      window.location.assign(data.redirectUrl || "/dashboard");
+      window.location.assign(safeInternalPath(data.redirectUrl, "/dashboard"));
     } else {
       toast(data.error || "Email or password is incorrect.");
     }
@@ -120,7 +120,7 @@
     };
     const { data } = await apiPost("/signup", payload);
     if (data.ok) {
-      window.location.assign(data.redirectUrl || "/dashboard");
+      window.location.assign(safeInternalPath(data.redirectUrl, "/dashboard"));
     } else {
       toast(data.error || "Could not create account.");
     }

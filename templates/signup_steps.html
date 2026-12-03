@@ -28,7 +28,7 @@
         <li data-step="3"><span class="su-num">3</span><span class="su-label">Finish up</span></li>
       </ol>
 
-      <div class="su-step" id="suStep1">
+      <section class="su-step" id="suStep1">
         <h1 tabindex="-1">Welcome! Where are you in the planning?</h1>
         <p class="su-lead">Whether you just said yes or the zaffe is already booked, we've got you.</p>
         <div class="su-choices" role="group" aria-label="Where are you in the planning?">
@@ -50,9 +50,9 @@
           </button>
         </div>
         <button type="button" class="su-next" id="suNext1" disabled>Next</button>
-      </div>
+      </section>
 
-      <div class="su-step" id="suStep2" hidden>
+      <section class="su-step" id="suStep2" hidden>
         <h1 tabindex="-1">Every love story starts with the basics</h1>
         <fieldset class="form-fieldset-clean su-grid">
           <legend class="sr-only">Couple names, wedding date, and estimated budget</legend>
@@ -75,9 +75,9 @@
         </fieldset>
         <p class="su-note">All fields required</p>
         <button type="button" class="su-next" id="suNext2" disabled>Next</button>
-      </div>
+      </section>
 
-      <div class="su-step" id="suStep3" hidden>
+      <section class="su-step" id="suStep3" hidden>
         <h1 tabindex="-1">Lovely! Now let's save your details</h1>
         <a class="su-google" href="{{ url_for('auth.google_login', next=page_bootstrap.nextUrl) }}">
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
@@ -98,7 +98,7 @@
           </fieldset>
           <button type="submit" class="su-next" id="suNext3" disabled>Let's go</button>
         </form>
-      </div>
+      </section>
 
       <p class="su-login">Already have an account? <a href="{{ url_for('auth.auth_page', mode='login', next=page_bootstrap.nextUrl) }}">Log in</a></p>
     </div>

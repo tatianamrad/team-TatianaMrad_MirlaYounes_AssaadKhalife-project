@@ -20,6 +20,7 @@ from dotenv import load_dotenv
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
 from flask import Flask, flash, g, jsonify, redirect, render_template, request, session, url_for
+from jinja2 import select_autoescape
 from sqlalchemy import inspect, text
 
 from blueprints import ALL_BLUEPRINTS
@@ -62,6 +63,7 @@ def _ensure_user_columns():
 
 def create_app(test_config=None):
     flask_app = Flask(__name__)
+    flask_app.jinja_env.autoescape = select_autoescape(["html", "htm", "xml", "j2"])
 
     env_secret = os.environ.get("SECRET_KEY", "").strip()
     if os.environ.get("RENDER") and not env_secret:
@@ -134,6 +136,7 @@ def create_app(test_config=None):
             (
                 "default-src 'self'; "
                 "script-src 'self'; "
+                "object-src 'none'; "
                 "style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; "
                 "font-src 'self' https://fonts.gstatic.com; "
                 "img-src 'self' data: https:; "

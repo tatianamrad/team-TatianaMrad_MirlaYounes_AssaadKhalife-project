@@ -465,6 +465,65 @@ def test_global_ai_daily_limit_and_visible_privacy_notice(app_instance):
     assert body["globalQuotaExceeded"] is True
 
 
+def test_xss_escaping_and_semantic_html_landmarks(app_instance):
+    client = app_instance.test_client()
+    xss_couple = '</script><script>alert("xss-couple")</script>'
+    csrf = _signup_and_get_csrf(client, "xss@example.com", couple=xss_couple)
+
+    # Inject XSS payloads into shortlist notes, guest fields, and budget title
+    sv_resp = client.post(
+        "/shortlist/custom",
+        json={"name": '<img src=x onerror=alert("v")>', "town": "Byblos", "notes": '</script><svg onload=alert("n")>'},
+        headers={"X-CSRFToken": csrf},
+    )
+    assert sv_resp.status_code == 200
+    token = sv_resp.get_json()["couple"]["rsvpToken"]
+
+    assert client.post(
+        "/guests/add",
+        json={"name": '<b>Guest</b><script>alert("g")</script>', "phone": "03 777 888", "dietary_notes": '"><iframe src="javascript:alert(1)">'},
+        headers={"X-CSRFToken": csrf},
+    ).status_code == 200
+
+    assert client.post(
+        "/budget/add",
+        json={"category": "Venue", "title": '</script><img src=x onerror=alert("b")>', "estimated": 1000, "actual": 500, "currency": "USD"},
+        headers={"X-CSRFToken": csrf},
+    ).status_code == 200
+
+    for page in ("/dashboard", "/profile", "/map"):
+        resp = client.get(page)
+        assert resp.status_code == 200
+        html = resp.get_data(as_text=True)
+        # Verify HTML5 doctype, lang, single <main>, and CSP object-src 'none'
+        assert html.lstrip().startswith("<!DOCTYPE html>")
+        assert '<html lang="en">' in html
+        assert len(re.findall(r"<main\b", html)) == 1
+        assert "object-src 'none'" in resp.headers.get("Content-Security-Policy", "")
+        # Verify | tojson and Jinja auto-escaping neutralize every breakout payload
+        assert '<script>alert("xss-couple")</script>' not in html
+        assert '<img src=x onerror=alert("v")>' not in html
+        assert '<svg onload=alert("n")>' not in html
+        assert '<iframe src="javascript:alert(1)">' not in html
+        assert "\\u003c/script\\u003e" in html
+
+    # Verify server-rendered rsvp.html escapes couple_names and submitted guest_name
+    guest_client = app_instance.test_client()
+    rsvp_get_html = guest_client.get(f"/rsvp/{token}").get_data(as_text=True)
+    assert '<script>alert("xss-couple")</script>' not in rsvp_get_html
+    assert "&lt;/script&gt;&lt;script&gt;alert(&#34;xss-couple&#34;)&lt;/script&gt;" in rsvp_get_html
+
+    rsvp_csrf = _extract_csrf(guest_client, f"/rsvp/{token}")
+    rsvp_post = guest_client.post(
+        f"/rsvp/{token}",
+        data={"csrf_token": rsvp_csrf, "name": "<script>alert(9)</script>", "phone": "70 888 999", "status": "attending", "plus_ones": "0"},
+    )
+    assert rsvp_post.status_code == 200
+    rsvp_post_html = rsvp_post.get_data(as_text=True)
+    assert "<script>alert(9)</script>" not in rsvp_post_html
+    assert "&lt;script&gt;alert(9)&lt;/script&gt;" in rsvp_post_html
+
+
 # ---------- 5. Static AGENTS.md HTML / CSS / JS Compliance ----------
 
 def test_static_agents_md_frontend_compliance():
@@ -483,6 +542,10 @@ def test_static_agents_md_frontend_compliance():
             assert "defer" in tag.lower(), f"External script missing defer in {name}: {tag}"
         for btn in re.findall(r"<button\b[^>]*>", txt, re.I):
             assert "type=" in btn.lower(), f"<button> missing explicit type in {name}: {btn}"
+        for opt in re.findall(r"<option\b[^>]*>(.*?)</option>", txt, re.I | re.S):
+            assert "<" not in opt, f"Nested HTML tag inside <option> violates W3C content model in {name}: {opt}"
+        for tbl in re.findall(r"<table\b.*?</table>", txt, re.I | re.S):
+            assert "<caption" in tbl.lower(), f"<table> missing semantic <caption> in {name}"
 
     js_files = [
         os.path.join(REPO_DIR, "static", "utils.js"),

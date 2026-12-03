@@ -13,7 +13,7 @@
   {% with messages = get_flashed_messages() %}
     {% if messages %}
       {% for msg in messages %}
-        <div class="flash-banner" role="alert">{{ msg }}</div>
+        <p class="flash-banner" role="alert">{{ msg }}</p>
       {% endfor %}
     {% endif %}
   {% endwith %}
@@ -51,7 +51,7 @@
           <span>Continue with Google</span>
         </a>
 
-        <div class="auth-divider">or continue with email</div>
+        <p class="auth-divider">or continue with email</p>
 
         <form id="loginForm" method="post" action="{{ url_for('auth.login') }}" class="auth-s7">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -82,7 +82,7 @@
           <span>Sign up with Google</span>
         </a>
 
-        <div class="auth-divider">or create an account with email</div>
+        <p class="auth-divider">or create an account with email</p>
 
         <form id="registerForm" method="post" action="{{ url_for('auth.signup') }}" class="auth-s10">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -126,7 +126,7 @@
                 <label for="regCurrency">Currency</label>
                 <select id="regCurrency" name="currency">
                   <option value="USD">USD ($)</option>
-                  <option value="LBP">LBP (<bdi lang="ar">ل.ل.</bdi>)</option>
+                  <option value="LBP">LBP (&#x2068;ل.ل.&#x2069;)</option>
                 </select>
               </div>
             </div>

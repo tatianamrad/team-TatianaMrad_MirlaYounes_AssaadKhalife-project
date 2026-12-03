@@ -82,6 +82,7 @@
 
 /* ---- moved from style="..." attributes in templates/profile.html ---- */
 .profile-s1 {
+  max-width:none;
   margin-bottom:16px;
   padding:11px 15px;
   border-radius:6px;
@@ -155,6 +156,7 @@ input.profile-s9 {
   font-size:0.86rem;
 }
 .profile-s16 {
+  margin:0;
   font-size:0.75rem;
   color:var(--muted);
 }
