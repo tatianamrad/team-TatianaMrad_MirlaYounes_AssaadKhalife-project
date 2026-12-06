@@ -1,11 +1,9 @@
 """
-reset_db.py -- (Re)create and seed all tables from models.py for local development.
+reset_db.py -- Sync (or optionally reset) PostgreSQL tables and seed rows from models.py.
 
-Run locally with:
-    python reset_db.py
-
-On Render (PostgreSQL), app.py automatically runs db.create_all() and
-seed_database() at startup without dropping existing production data.
+Run with:
+    python reset_db.py          # Non-destructive schema sync + idempotent seed
+    python reset_db.py --drop   # Explicit full drop + recreate + seed
 """
 import os
 import sys
@@ -17,14 +15,13 @@ from models import db
 from seed_data import seed_database
 
 with app.app_context():
-    is_remote_pg = db.engine.dialect.name == "postgresql"
-    if is_remote_pg and "--drop-remote" not in sys.argv:
+    if "--drop" in sys.argv:
+        db.drop_all()
+        db.create_all()
+        seed_database()
+        print("PostgreSQL reset: all 3a2belkon tables dropped, recreated, and seeded.")
+    else:
         db.create_all()
         _ensure_user_columns()
         seed_database()
         print("PostgreSQL synced non-destructively: all 3a2belkon tables, columns, and seed rows are up to date.")
-    else:
-        db.drop_all()
-        db.create_all()
-        seed_database()
-        print("Database reset: all 3a2belkon tables created and seeded from models.py.")

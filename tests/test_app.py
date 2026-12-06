@@ -20,7 +20,7 @@ if REPO_DIR not in sys.path:
     sys.path.insert(0, REPO_DIR)
 
 os.environ["SKIP_STARTUP_SEED"] = "1"
-os.environ["DATABASE_URL"] = "sqlite"
+os.environ["APP_TESTING_IMPORT"] = "1"
 
 from app import create_app  # noqa: E402
 from helpers import limiter  # noqa: E402
@@ -820,10 +820,12 @@ def test_multi_layer_escaping_and_bundle_hygiene(client, monkeypatch):
     from helpers import _safe_internal_next
     from validators import clean_text
 
-    # 0. External Render PostgreSQL URI enforces sslmode=require
+    # 0. External Render PostgreSQL URI enforces sslmode=require; missing DATABASE_URL raises (no app.db fallback)
     monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@dpg-demo.oregon-postgres.render.com/dbname")
     assert database_uri() == "postgresql+psycopg2://u:p@dpg-demo.oregon-postgres.render.com/dbname?sslmode=require"
     monkeypatch.setenv("DATABASE_URL", "")
+    with pytest.raises(RuntimeError):
+        database_uri()
 
     # 1. Control-character stripping & open-redirect CRLF/null-byte defense
     assert clean_text("  Maya\x00 & \x07Rami\x1f\x7f  ", 60) == "Maya & Rami"

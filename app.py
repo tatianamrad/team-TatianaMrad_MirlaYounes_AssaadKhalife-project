@@ -37,17 +37,17 @@ from seed_data import seed_database
 
 
 def database_uri():
-    """Use Render PostgreSQL when DATABASE_URL is set, otherwise local SQLite."""
+    """Resolve PostgreSQL connection URI from DATABASE_URL (no local SQLite fallback)."""
     url = os.environ.get("DATABASE_URL", "").strip()
-    if url and url.lower() != "sqlite":
-        if url.startswith("postgres://"):
-            url = url.replace("postgres://", "postgresql://", 1)
-        if url.startswith("postgresql://"):
-            url = url.replace("postgresql://", "postgresql+psycopg2://", 1)
-        if ".render.com" in url and "sslmode=" not in url:
-            url += ("&" if "?" in url else "?") + "sslmode=require"
-        return url
-    return "sqlite:///" + os.path.join(os.path.dirname(os.path.abspath(__file__)), "app.db")
+    if not url:
+        raise RuntimeError("DATABASE_URL environment variable is required (PostgreSQL).")
+    if url.startswith("postgres://"):
+        url = url.replace("postgres://", "postgresql://", 1)
+    if url.startswith("postgresql://"):
+        url = url.replace("postgresql://", "postgresql+psycopg2://", 1)
+    if ".render.com" in url and "sslmode=" not in url:
+        url += ("&" if "?" in url else "?") + "sslmode=require"
+    return url
 
 
 def _ensure_user_columns():
@@ -82,13 +82,14 @@ def create_app(test_config=None):
         raise RuntimeError("SECRET_KEY must be configured in production environment variables.")
     flask_app.secret_key = env_secret or "dev-only-local-3a2belkon-secret"
 
+    db_uri = (test_config or {}).get("SQLALCHEMY_DATABASE_URI") or database_uri()
     flask_app.config.update(
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=bool(os.environ.get("RENDER")),
         PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
         SEND_FILE_MAX_AGE_DEFAULT=timedelta(days=7),
-        SQLALCHEMY_DATABASE_URI=database_uri(),
+        SQLALCHEMY_DATABASE_URI=db_uri,
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
         SQLALCHEMY_ENGINE_OPTIONS={"pool_pre_ping": True, "pool_recycle": 280},
     )
@@ -219,7 +220,11 @@ def create_app(test_config=None):
     return flask_app
 
 
-app = create_app()
+app = (
+    create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:"})
+    if os.environ.get("APP_TESTING_IMPORT") == "1"
+    else create_app()
+)
 
 
 if __name__ == "__main__":

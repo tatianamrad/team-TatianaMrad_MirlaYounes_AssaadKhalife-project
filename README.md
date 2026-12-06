@@ -7,7 +7,7 @@ Full-stack web application built for **GIN446 — Web Programming** (School of E
 ## Architecture & Tech Stack
 
 - **Backend:** Python 3, Flask 3 (`create_app()` + 5 modular Blueprints: `public`, `auth`, `planning`, `bookings`, `chat`), Gunicorn (`gunicorn app:app` on Render).
-- **Database:** SQLAlchemy ORM — PostgreSQL on Render (`DATABASE_URL`) with automatic local SQLite fallback (`app.db`).
+- **Database:** SQLAlchemy ORM — PostgreSQL (`DATABASE_URL` via Render PostgreSQL).
 - **Authentication & Security (OWASP Top 10:2025):**
   - Salted password hashing (`werkzeug.security`) + Google OAuth 2.0 / OpenID Connect (`Authlib`).
   - Session fixation prevention (`session.clear()` on login), `HttpOnly` / `SameSite=Lax` / `Secure` cookies, bounded `PERMANENT_SESSION_LIFETIME`, per-request `user.is_active` enforcement, CSRF tokens on all state-changing forms & `fetch()` requests, `Flask-Limiter` rate limiting, `403` row-ownership (IDOR) & admin checks, and `Content-Security-Policy` (`script-src 'self'`) + `HSTS` headers.
@@ -25,8 +25,8 @@ Full-stack web application built for **GIN446 — Web Programming** (School of E
    ```powershell
    pip install -r requirements.txt
    ```
-3. Copy `.env.example` to `.env` and fill in `SECRET_KEY` (and optional `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GEOAPIFY_KEY`, `GEMINI_API_KEY`).
-4. Initialize and seed the local SQLite database:
+3. Copy `.env.example` to `.env` and fill in `SECRET_KEY` and `DATABASE_URL` (plus optional `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GEOAPIFY_KEY`, `GEMINI_API_KEY`).
+4. Sync and seed the PostgreSQL schema:
    ```powershell
    python reset_db.py
    ```
