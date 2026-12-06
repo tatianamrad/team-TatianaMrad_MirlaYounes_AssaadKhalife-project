@@ -44,6 +44,8 @@ def database_uri():
             url = url.replace("postgres://", "postgresql://", 1)
         if url.startswith("postgresql://"):
             url = url.replace("postgresql://", "postgresql+psycopg2://", 1)
+        if ".render.com" in url and "sslmode=" not in url:
+            url += ("&" if "?" in url else "?") + "sslmode=require"
         return url
     return "sqlite:///" + os.path.join(os.path.dirname(os.path.abspath(__file__)), "app.db")
 

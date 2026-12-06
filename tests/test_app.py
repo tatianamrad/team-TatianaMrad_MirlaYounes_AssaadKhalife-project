@@ -20,6 +20,7 @@ if REPO_DIR not in sys.path:
     sys.path.insert(0, REPO_DIR)
 
 os.environ["SKIP_STARTUP_SEED"] = "1"
+os.environ["DATABASE_URL"] = ""
 
 from app import create_app  # noqa: E402
 from helpers import limiter  # noqa: E402
@@ -815,8 +816,14 @@ def test_site_wide_ai_concierge_and_tamper_resistant_guest_quota(app_instance):
 
 
 def test_multi_layer_escaping_and_bundle_hygiene(client, monkeypatch):
+    from app import database_uri
     from helpers import _safe_internal_next
     from validators import clean_text
+
+    # 0. External Render PostgreSQL URI enforces sslmode=require
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@dpg-demo.oregon-postgres.render.com/dbname")
+    assert database_uri() == "postgresql+psycopg2://u:p@dpg-demo.oregon-postgres.render.com/dbname?sslmode=require"
+    monkeypatch.setenv("DATABASE_URL", "")
 
     # 1. Control-character stripping & open-redirect CRLF/null-byte defense
     assert clean_text("  Maya\x00 & \x07Rami\x1f\x7f  ", 60) == "Maya & Rami"
