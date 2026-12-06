@@ -20,7 +20,7 @@ if REPO_DIR not in sys.path:
     sys.path.insert(0, REPO_DIR)
 
 os.environ["SKIP_STARTUP_SEED"] = "1"
-os.environ["DATABASE_URL"] = ""
+os.environ["DATABASE_URL"] = "sqlite"
 
 from app import create_app  # noqa: E402
 from helpers import limiter  # noqa: E402

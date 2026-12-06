@@ -178,7 +178,7 @@ class VenueCatalog(db.Model):
     next_open_label = db.Column(db.String(60), nullable=False, default="Aug 14, 2027")
     lat = db.Column(db.Float, nullable=True)
     lon = db.Column(db.Float, nullable=True)
-    api_place_id = db.Column(db.String(120), nullable=True)
+    api_place_id = db.Column(db.Text, nullable=True)
     sketch_path = db.Column(db.String(255), nullable=False)
 
     provider_links = db.relationship(

@@ -39,7 +39,7 @@ from seed_data import seed_database
 def database_uri():
     """Use Render PostgreSQL when DATABASE_URL is set, otherwise local SQLite."""
     url = os.environ.get("DATABASE_URL", "").strip()
-    if url:
+    if url and url.lower() != "sqlite":
         if url.startswith("postgres://"):
             url = url.replace("postgres://", "postgresql://", 1)
         if url.startswith("postgresql://"):
@@ -51,16 +51,20 @@ def database_uri():
 
 
 def _ensure_user_columns():
-    """Ensure upgraded databases have is_active and is_admin columns on users."""
+    """Ensure upgraded databases have latest user flags and TEXT api_place_id columns."""
     inspector = inspect(db.engine)
-    if "users" not in inspector.get_table_names():
-        return
-    existing_cols = {col["name"] for col in inspector.get_columns("users")}
+    table_names = set(inspector.get_table_names())
     with db.engine.begin() as conn:
-        if "is_active" not in existing_cols:
-            conn.execute(text("ALTER TABLE users ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT TRUE"))
-        if "is_admin" not in existing_cols:
-            conn.execute(text("ALTER TABLE users ADD COLUMN is_admin BOOLEAN NOT NULL DEFAULT FALSE"))
+        if "users" in table_names:
+            existing_cols = {col["name"] for col in inspector.get_columns("users")}
+            if "is_active" not in existing_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT TRUE"))
+            if "is_admin" not in existing_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN is_admin BOOLEAN NOT NULL DEFAULT FALSE"))
+        if db.engine.dialect.name == "postgresql" and "venue_catalog" in table_names:
+            vc_cols = {col["name"]: col for col in inspector.get_columns("venue_catalog")}
+            if "api_place_id" in vc_cols and getattr(vc_cols["api_place_id"]["type"], "length", None):
+                conn.execute(text("ALTER TABLE venue_catalog ALTER COLUMN api_place_id TYPE TEXT"))
 
 
 def _render_error(code, title, msg):
