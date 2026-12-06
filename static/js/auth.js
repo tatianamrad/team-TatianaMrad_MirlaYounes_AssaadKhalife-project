@@ -2,13 +2,14 @@
  * static/js/auth.js -- Couple Sign In / Create Account controller (auth.html).
  */
 (() => {
+  const byId = id => document.getElementById(id);
+
   function setAuthModeUI(mode) {
     const isReg = mode === "register";
-    const tabLogin = document.getElementById("tabLoginBtn");
-    const tabReg = document.getElementById("tabRegisterBtn");
-    const loginPanel = document.getElementById("loginPanel");
-    const regPanel = document.getElementById("registerPanel");
-
+    const tabLogin = byId("tabLoginBtn");
+    const tabReg = byId("tabRegisterBtn");
+    const loginPanel = byId("loginPanel");
+    const regPanel = byId("registerPanel");
     if (tabLogin) {
       tabLogin.classList.toggle("active", !isReg);
     }
@@ -25,118 +26,107 @@
 
   function syncAuthHeader() {
     renderHeaderAccountSlot({ signOutRedirect: "/auth" });
+    const nextUrl = safeInternalPath(app.nextUrl, "/dashboard");
+    const nextQ = nextUrl !== "/dashboard" ? `&next=${encodeParam(nextUrl)}` : "";
 
-    const nextQ = app.nextUrl && app.nextUrl !== "/dashboard" ? `&next=${encodeParam(app.nextUrl)}` : "";
-    const tabLogin = document.getElementById("tabLoginBtn");
-    const tabReg = document.getElementById("tabRegisterBtn");
+    const tabLogin = byId("tabLoginBtn");
+    const tabReg = byId("tabRegisterBtn");
     if (tabLogin) {
-      tabLogin.setAttribute("href", `/auth?mode=login${nextQ}`);
+      tabLogin.setAttribute("href", safeUrl(`/auth?mode=login${nextQ}`));
     }
     if (tabReg) {
-      tabReg.setAttribute("href", `/auth?mode=register${nextQ}`);
+      tabReg.setAttribute("href", safeUrl(`/auth?mode=register${nextQ}`));
     }
 
-    const gHref = `/auth/google${app.nextUrl ? `?next=${encodeParam(app.nextUrl)}` : ""}`;
-    const gLogin = document.getElementById("googleLoginBtn");
-    const gReg = document.getElementById("googleRegisterBtn");
-    if (gLogin) {
-      gLogin.setAttribute("href", gHref);
-    }
-    if (gReg) {
-      gReg.setAttribute("href", gHref);
+    const gHref = safeUrl(`/auth/google?next=${encodeParam(nextUrl)}`);
+    for (const id of ["googleLoginBtn", "googleRegisterBtn"]) {
+      const btn = byId(id);
+      if (btn) {
+        btn.setAttribute("href", gHref);
+      }
     }
 
     const w = currentWedding();
-    const activeBox = document.getElementById("alreadySignedInBox");
-    const modeTabs = document.getElementById("authModeTabs");
-    const loginPanel = document.getElementById("loginPanel");
-    const regPanel = document.getElementById("registerPanel");
-
-    if (w && activeBox) {
-      activeBox.hidden = false;
-      document.getElementById("activeSessionNames").textContent = `Signed in as ${w.couple} (${w.email})`;
-      if (modeTabs) {
-        modeTabs.hidden = true;
+    const activeBox = byId("alreadySignedInBox");
+    if (!activeBox) {
+      return;
+    }
+    activeBox.hidden = !w;
+    if (w) {
+      byId("activeSessionNames").textContent = `Signed in as ${w.couple} (${w.email})`;
+      for (const id of ["authModeTabs", "loginPanel", "registerPanel"]) {
+        const el = byId(id);
+        if (el) {
+          el.hidden = true;
+        }
       }
-      if (loginPanel) {
-        loginPanel.hidden = true;
-      }
-      if (regPanel) {
-        regPanel.hidden = true;
-      }
-    } else if (activeBox) {
-      activeBox.hidden = true;
     }
   }
 
   function syncRegBudgetCurrency() {
-    const currEl = document.getElementById("regCurrency");
-    const inp = document.getElementById("regBudget");
+    const currEl = byId("regCurrency");
+    const inp = byId("regBudget");
     if (!currEl || !inp) {
       return;
     }
-    if (currEl.value === "LBP") {
-      inp.value = String(Math.round(35000 * app.lbpRate));
-      inp.step = "10000000";
-    } else {
-      inp.value = "35000";
-      inp.step = "500";
-    }
+    const lbp = currEl.value === "LBP";
+    inp.value = lbp ? String(Math.round(35000 * app.lbpRate)) : "35000";
+    inp.step = lbp ? "10000000" : "500";
   }
 
-  async function submitLogin(e) {
+  async function handleSubmit(e, endpoint, payloadBuilder, fallbackErr) {
     e.preventDefault();
     const form = e.currentTarget;
     if (!form.checkValidity()) {
       form.reportValidity();
       return;
     }
-    const email = document.getElementById("loginEmail").value.trim().toLowerCase();
-    const password = document.getElementById("loginPassword").value || "";
-    const { data } = await apiPost("/login", { email, password, next: app.nextUrl });
+    const { data } = await apiPost(endpoint, payloadBuilder());
     if (data.ok) {
       window.location.assign(safeInternalPath(data.redirectUrl, "/dashboard"));
     } else {
-      toast(data.error || "Email or password is incorrect.");
+      toast(data.error || fallbackErr);
     }
   }
 
-  async function submitRegister(e) {
-    e.preventDefault();
-    const form = e.currentTarget;
-    if (!form.checkValidity()) {
-      form.reportValidity();
-      return;
-    }
-    const payload = {
-      email: document.getElementById("regEmail").value.trim().toLowerCase(),
-      password: document.getElementById("regPassword").value || "",
-      couple_names: document.getElementById("regNames").value.trim(),
-      wedding_date: document.getElementById("regDate").value || "2027-08-28",
-      city: document.getElementById("regCity").value || "Byblos",
-      budget_total: Number(document.getElementById("regBudget").value) || 35000,
-      currency: document.getElementById("regCurrency").value || "USD",
-      next: app.nextUrl
-    };
-    const { data } = await apiPost("/signup", payload);
-    if (data.ok) {
-      window.location.assign(safeInternalPath(data.redirectUrl, "/dashboard"));
-    } else {
-      toast(data.error || "Could not create account.");
-    }
-  }
-
-  const loginForm = document.getElementById("loginForm");
+  const loginForm = byId("loginForm");
   if (loginForm) {
-    loginForm.addEventListener("submit", submitLogin);
+    loginForm.addEventListener("submit", e =>
+      handleSubmit(
+        e,
+        "/login",
+        () => ({
+          email: byId("loginEmail").value.trim().toLowerCase(),
+          password: byId("loginPassword").value || "",
+          next: app.nextUrl
+        }),
+        "Email or password is incorrect."
+      )
+    );
   }
 
-  const registerForm = document.getElementById("registerForm");
+  const registerForm = byId("registerForm");
   if (registerForm) {
-    registerForm.addEventListener("submit", submitRegister);
+    registerForm.addEventListener("submit", e =>
+      handleSubmit(
+        e,
+        "/signup",
+        () => ({
+          email: byId("regEmail").value.trim().toLowerCase(),
+          password: byId("regPassword").value || "",
+          couple_names: byId("regNames").value.trim(),
+          wedding_date: byId("regDate").value || "2027-08-28",
+          city: byId("regCity").value || "Byblos",
+          budget_total: Number(byId("regBudget").value) || 35000,
+          currency: byId("regCurrency").value || "USD",
+          next: app.nextUrl
+        }),
+        "Could not create account."
+      )
+    );
   }
 
-  const regCurrency = document.getElementById("regCurrency");
+  const regCurrency = byId("regCurrency");
   if (regCurrency) {
     regCurrency.addEventListener("change", syncRegBudgetCurrency);
   }

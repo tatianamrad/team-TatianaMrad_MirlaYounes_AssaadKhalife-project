@@ -12,6 +12,13 @@
   const isLbp = () => app.currency === "LBP";
   let provider = (app.providers[0] && app.providers[0].id) || "p1";
 
+  const SHORTLIST_STATUS_LABELS = {
+    shortlisted: "Shortlisted",
+    visited: "Visited",
+    top_choice: "Top Choice",
+    ruled_out: "Ruled Out"
+  };
+
   async function act(path, body = {}, okMsg, failMsg) {
     const { data } = await apiPost(path, body);
     if (data.ok && data.couple) {
@@ -29,37 +36,14 @@
     return data;
   }
 
-  function makeActionBtn(action, datasetExtra, label, aria = "") {
-    return domEl(
-      "button",
-      {
-        type: "button",
-        className: "preset-tag",
-        dataset: { action, ...datasetExtra },
-        "aria-label": aria || null
-      },
-      label
-    );
-  }
-
-  function makeDeleteBtn(action, dbId, aria) {
-    return makeActionBtn(action, { dbid: Number(dbId) }, "✕", aria);
-  }
-
-  function makeChatBtn(id) {
-    return makeActionBtn("open-chat", { id: safeId(id) }, "Message");
-  }
-
-  function makeMapLink(id) {
-    return domEl("a", { href: `/map?venue=${encodeParam(id)}`, className: "preset-tag" }, "Show on Map");
-  }
+  const makeActionBtn = (action, datasetExtra, label, aria = "") =>
+    domEl("button", { type: "button", className: "preset-tag", dataset: { action, ...datasetExtra }, "aria-label": aria || null }, label);
+  const makeDeleteBtn = (action, dbId, aria) => makeActionBtn(action, { dbid: Number(dbId) }, "✕", aria);
+  const makeChatBtn = id => makeActionBtn("open-chat", { id: safeId(id) }, "Message");
+  const makeMapLink = id => domEl("a", { href: `/map?venue=${encodeParam(id)}`, className: "preset-tag" }, "Show on Map");
 
   function makeListCard(name, pills, sub, notesText, actionNodes) {
-    const pillSpans = [];
-    for (const [pillCls, pillText] of pills) {
-      pillSpans.push(" ");
-      pillSpans.push(domEl("span", { className: `pill ${pillCls}` }, pillText));
-    }
+    const pillSpans = pills.flatMap(([cls, text]) => [" ", domEl("span", { className: `pill ${cls}` }, text)]);
     return domEl(
       "article",
       { className: "list-card" },
@@ -75,18 +59,10 @@
     );
   }
 
-  const SHORTLIST_STATUS_LABELS = {
-    shortlisted: "Shortlisted",
-    visited: "Visited",
-    top_choice: "Top Choice",
-    ruled_out: "Ruled Out"
-  };
-
   function shortlistStatusPill(status, rating) {
     const label = SHORTLIST_STATUS_LABELS[status] || "Shortlisted";
-    const stars = rating ? ` · ${rating}★` : "";
     const cls = status === "top_choice" ? "pill-green" : status === "ruled_out" ? "pill-red" : "pill-subtle";
-    return [cls, `${label}${stars}`];
+    return [cls, `${label}${rating ? ` · ${rating}★` : ""}`];
   }
 
   function setTableRows(tbodyId, rowNodes, colCount, emptyText) {
@@ -94,13 +70,9 @@
     if (!tbody) {
       return;
     }
-    if (rowNodes.length > 0) {
-      tbody.replaceChildren(...rowNodes);
-    } else {
-      tbody.replaceChildren(
-        domEl("tr", null, domEl("td", { colspan: colCount, className: "empty" }, emptyText))
-      );
-    }
+    tbody.replaceChildren(
+      ...(rowNodes.length > 0 ? rowNodes : [domEl("tr", null, domEl("td", { colspan: colCount, className: "empty" }, emptyText))])
+    );
   }
 
   function setTab(tab) {
@@ -137,10 +109,6 @@
       window.location.assign("/auth?next=/dashboard");
       return;
     }
-    const fab = byId("aiFab");
-    if (fab) {
-      fab.classList.add("ready");
-    }
 
     const saved = (w.savedVenues || []).map(id => app.venues.find(v => v.id === id)).filter(Boolean);
     const custom = w.customVenues || [];
@@ -156,35 +124,23 @@
     const quota = `${w.chatCountToday}/${w.dailyAiLimit || 15}`;
     const dateLabel = w.date && w.date !== "TBD" ? w.date : "Date TBD";
     const cityLabel = w.city && w.city !== "All of Lebanon" ? `${w.city}, Lebanon` : "All of Lebanon";
-    const budgetLabel = hasTargetBudget ? `Target Budget ${formatMoney(w.budgetUsd)}` : "Target Budget TBD";
 
     setText("coupleHeading", `${w.couple}'s Wedding Atelier`);
-    setText("coupleMeta", `${dateLabel} · ${cityLabel} · ${budgetLabel}`);
+    setText("coupleMeta", `${dateLabel} · ${cityLabel} · ${hasTargetBudget ? `Target Budget ${formatMoney(w.budgetUsd)}` : "Target Budget TBD"}`);
     setText("aiQuota", `Daily Quota: ${quota} prompts used`);
 
     const kpis = [
       ["Shortlisted Venues", saved.length + custom.length, `${saved.length} directory · ${custom.length} custom`],
       ["Confirmed Seats", `${seats} Seats`, `${attending.length} attending of ${guests.length} households`],
-      [
-        "Actual vs. Target Budget",
-        formatMoneyCompact(spent),
-        hasTargetBudget ? `${pct}% of ${formatMoneyCompact(w.budgetUsd)} target` : "Set target budget in Profile"
-      ],
+      ["Actual vs. Target Budget", formatMoneyCompact(spent), hasTargetBudget ? `${pct}% of ${formatMoneyCompact(w.budgetUsd)} target` : "Set target budget in Profile"],
       ["Bookings & AI Concierge", `${bookings.length} Active`, `AI Concierge: ${quota} today`]
     ];
     byId("kpiGrid").replaceChildren(
       ...kpis.map(([label, val, sub]) =>
-        domEl(
-          "article",
-          { className: "kpi-card" },
-          domEl("span", { className: "kpi-label" }, label),
-          domEl("div", { className: "kpi-value" }, String(val)),
-          domEl("p", { className: "kpi-sub" }, sub)
-        )
+        domEl("article", { className: "kpi-card" }, domEl("span", { className: "kpi-label" }, label), domEl("div", { className: "kpi-value" }, String(val)), domEl("p", { className: "kpi-sub" }, sub))
       )
     );
 
-    // Shortlist
     const details = w.savedVenueDetails || [];
     const savedCards = saved.map(v => {
       const sv = details.find(d => d.source === "directory" && d.venueCode === v.id);
@@ -215,19 +171,11 @@
       )
     );
     const allShortlist = savedCards.concat(customCards);
-    if (allShortlist.length > 0) {
-      byId("shortlistBox").replaceChildren(...allShortlist);
-    } else {
-      byId("shortlistBox").replaceChildren(
-        domEl(
-          "p",
-          { className: "empty" },
-          "No saved estates yet. Browse the ",
-          domEl("a", { href: "/map" }, "map"),
-          " or add a private property."
-        )
-      );
-    }
+    byId("shortlistBox").replaceChildren(
+      ...(allShortlist.length > 0
+        ? allShortlist
+        : [domEl("p", { className: "empty" }, "No saved estates yet. Browse the ", domEl("a", { href: "/map" }, "map"), " or add a private property.")])
+    );
 
     // Guests
     setText("rsvpStats", `${attending.length} attending households · ${seats} confirmed seats (${guests.length} invited)`);
@@ -235,7 +183,7 @@
     badge.className = `pill ${w.rsvpOpen ? "pill-green" : "pill-red"}`;
     badge.textContent = `/rsvp/${w.rsvpToken} · ${w.rsvpOpen ? "Open" : "Closed"}`;
     setText("rsvpToggle", w.rsvpOpen ? "Close RSVP Link" : "Re-Open RSVP Link");
-    byId("rsvpLink").href = `/rsvp/${encodeParam(w.rsvpToken)}`;
+    byId("rsvpLink").setAttribute("href", safeUrl(`/rsvp/${encodeParam(w.rsvpToken)}`));
 
     const guestPill = { attending: "pill-green", declined: "pill-red" };
     setTableRows(
@@ -249,16 +197,7 @@
           domEl("td", null, domEl("span", { className: `pill ${guestPill[g.status] || "pill-amber"}` }, g.status)),
           domEl("td", null, String(g.status === "attending" ? 1 + Number(g.plus) : 0)),
           domEl("td", null, g.diet),
-          domEl(
-            "td",
-            null,
-            domEl(
-              "div",
-              { className: "row-actions" },
-              makeActionBtn("edit-guest", { dbid: Number(g.id) }, "Edit", `Edit ${g.name}`),
-              makeDeleteBtn("delete-guest", g.id, "Remove guest")
-            )
-          )
+          domEl("td", null, domEl("div", { className: "row-actions" }, makeActionBtn("edit-guest", { dbid: Number(g.id) }, "Edit", `Edit ${g.name}`), makeDeleteBtn("delete-guest", g.id, "Remove guest")))
         )
       ),
       6,
@@ -268,9 +207,7 @@
     // Budget
     setText(
       "budgetTotals",
-      hasTargetBudget
-        ? `${formatMoney(spent)} Actual / ${formatMoney(w.budgetUsd)} Target (${pct}%)`
-        : `${formatMoney(spent)} Actual · Target Budget TBD`
+      hasTargetBudget ? `${formatMoney(spent)} Actual / ${formatMoney(w.budgetUsd)} Target (${pct}%)` : `${formatMoney(spent)} Actual · Target Budget TBD`
     );
     byId("meterFill").style.setProperty("--meter-pct", `${pct}%`);
     byId("meter").setAttribute("aria-valuenow", String(pct));
@@ -292,25 +229,11 @@
             null,
             domEl(
               "button",
-              {
-                type: "button",
-                className: `pill pill-btn ${b.stage === "Settled" ? "pill-green" : "pill-amber"}`,
-                dataset: { action: "cycle-budget", dbid: Number(b.id) },
-                title: "Click to cycle stage"
-              },
+              { type: "button", className: `pill pill-btn ${b.stage === "Settled" ? "pill-green" : "pill-amber"}`, dataset: { action: "cycle-budget", dbid: Number(b.id) }, title: "Click to cycle stage" },
               `${b.stage} ↻`
             )
           ),
-          domEl(
-            "td",
-            null,
-            domEl(
-              "div",
-              { className: "row-actions" },
-              makeActionBtn("edit-budget", { dbid: Number(b.id) }, "Edit", `Edit ${b.item}`),
-              makeDeleteBtn("delete-budget", b.id, "Delete expense line")
-            )
-          )
+          domEl("td", null, domEl("div", { className: "row-actions" }, makeActionBtn("edit-budget", { dbid: Number(b.id) }, "Edit", `Edit ${b.item}`), makeDeleteBtn("delete-budget", b.id, "Delete expense line")))
         )
       ),
       6,
@@ -326,15 +249,8 @@
       bookings.map(bk => {
         const statusSelect = domEl(
           "select",
-          {
-            className: "status-select",
-            name: `booking_status_${Number(bk.id)}`,
-            dataset: { action: "booking-status", dbid: Number(bk.id) },
-            "aria-label": `Status for ${bk.name}`
-          },
-          ...["requested", "contacted", "confirmed", "cancelled"].map(s =>
-            domEl("option", { value: s, selected: bk.status === s }, s)
-          )
+          { className: "status-select", name: `booking_status_${Number(bk.id)}`, dataset: { action: "booking-status", dbid: Number(bk.id) }, "aria-label": `Status for ${bk.name}` },
+          ...["requested", "contacted", "confirmed", "cancelled"].map(s => domEl("option", { value: s, selected: bk.status === s }, s))
         );
         return domEl(
           "tr",
@@ -343,13 +259,7 @@
           domEl("td", null, domEl("strong", null, bk.name)),
           domEl("td", null, bk.date),
           domEl("td", null, formatDualMoneyNode(bk.usd)),
-          domEl(
-            "td",
-            null,
-            bk.isCustomProvider
-              ? domEl("span", { className: "pill pill-amber" }, "Custom")
-              : makeChatBtn(bk.providerCode)
-          ),
+          domEl("td", null, bk.isCustomProvider ? domEl("span", { className: "pill pill-amber" }, "Custom") : makeChatBtn(bk.providerCode)),
           domEl("td", null, statusSelect),
           domEl("td", null, makeDeleteBtn("delete-booking", bk.id, "Remove booking"))
         );
@@ -363,11 +273,11 @@
       ...app.providers.map(p => ({ id: p.id, name: p.name, sub: `${p.cat} · ${formatMoney(p.price)} ${p.unit}` })),
       ...app.venues.map(v => ({ id: v.id, name: v.name, sub: `venue · From ${formatMoney(v.usd)}` }))
     ];
-    msgs.forEach(m => {
+    for (const m of msgs) {
       if (m.providerCode && !desk.some(d => d.id === m.providerCode)) {
         desk.push({ id: m.providerCode, name: m.providerName, sub: "3a2belkon Venue Desk" });
       }
-    });
+    }
 
     byId("roster").replaceChildren(
       ...desk.map(d => {
@@ -377,11 +287,7 @@
           null,
           domEl(
             "button",
-            {
-              type: "button",
-              className: `roster-btn ${provider === d.id ? "active" : ""}`,
-              dataset: { action: "select-provider", id: safeId(d.id) }
-            },
+            { type: "button", className: `roster-btn ${provider === d.id ? "active" : ""}`, dataset: { action: "select-provider", id: safeId(d.id) } },
             domEl("span", null, domEl("strong", null, d.name), domEl("small", null, d.sub)),
             domEl("span", { className: `pill ${n ? "pill-green" : "pill-amber"}` }, `${n} msg`)
           )
@@ -395,23 +301,14 @@
       setText("threadTitle", current.name);
       const thread = msgs.filter(m => m.providerCode === current.id);
       const log = byId("thread");
-      if (thread.length > 0) {
-        log.replaceChildren(
-          ...thread.map(m => {
-            const me = m.sender === "couple";
-            return domEl(
-              "div",
-              { className: `msg ${me ? "me" : "them"}` },
-              m.body,
-              domEl("small", null, `${me ? "You" : m.providerName} · ${m.sentAt}`)
-            );
-          })
-        );
-      } else {
-        log.replaceChildren(
-          domEl("p", { className: "muted" }, `No messages with ${current.name} yet. All communication stays inside 3a2belkon.`)
-        );
-      }
+      log.replaceChildren(
+        ...(thread.length > 0
+          ? thread.map(m => {
+              const me = m.sender === "couple";
+              return domEl("div", { className: `msg ${me ? "me" : "them"}` }, m.body, domEl("small", null, `${me ? "You" : m.providerName} · ${m.sentAt}`));
+            })
+          : [domEl("p", { className: "muted" }, `No messages with ${current.name} yet. All communication stays inside 3a2belkon.`)])
+      );
       log.scrollTop = log.scrollHeight;
     }
   }
@@ -444,15 +341,12 @@
 
   function openShortlistEdit(rowId) {
     const w = currentWedding();
-    if (!w) {
-      return;
-    }
-    const sv = (w.savedVenueDetails || []).find(item => Number(item.id) === Number(rowId));
+    const sv = w && (w.savedVenueDetails || []).find(item => Number(item.id) === Number(rowId));
     if (!sv) {
       return;
     }
     byId("seRowId").value = String(sv.id);
-    byId("shortlistEditForm").action = `/shortlist/${Number(sv.id)}/update`;
+    byId("shortlistEditForm").setAttribute("action", `/shortlist/${Number(sv.id)}/update`);
     setText("seVenueName", `${sv.name} · ${sv.town}`);
     byId("seStatus").value = sv.status || "shortlisted";
     byId("seRating").value = sv.rating ? String(sv.rating) : "";
@@ -462,15 +356,12 @@
 
   function openGuestEdit(guestId) {
     const w = currentWedding();
-    if (!w) {
-      return;
-    }
-    const g = (w.guests || []).find(item => Number(item.id) === Number(guestId));
+    const g = w && (w.guests || []).find(item => Number(item.id) === Number(guestId));
     if (!g) {
       return;
     }
     byId("geGuestId").value = String(g.id);
-    byId("guestEditForm").action = `/guests/${Number(g.id)}/edit`;
+    byId("guestEditForm").setAttribute("action", `/guests/${Number(g.id)}/edit`);
     byId("geName").value = g.name || "";
     byId("gePhone").value = g.phone || "";
     byId("geStatus").value = g.status || "pending";
@@ -481,15 +372,12 @@
 
   function openBudgetEdit(itemId) {
     const w = currentWedding();
-    if (!w) {
-      return;
-    }
-    const b = (w.budget || []).find(item => Number(item.id) === Number(itemId));
+    const b = w && (w.budget || []).find(item => Number(item.id) === Number(itemId));
     if (!b) {
       return;
     }
     byId("beItemId").value = String(b.id);
-    byId("budgetEditForm").action = `/budget/${Number(b.id)}/edit`;
+    byId("budgetEditForm").setAttribute("action", `/budget/${Number(b.id)}/edit`);
     const catSel = byId("beCategory");
     catSel.querySelectorAll("option[data-dynamic='1']").forEach(opt => opt.remove());
     if (![...catSel.options].some(opt => opt.value === b.cat)) {
@@ -500,10 +388,10 @@
     currSel.value = app.currency;
     currSel.dataset.prevCurr = app.currency;
     syncBudgetEditCurrencyLabels();
-    const mult = app.currency === "LBP" ? app.lbpRate : 1;
+    const mult = isLbp() ? app.lbpRate : 1;
     byId("beTitle").value = b.item || "";
-    byId("beEst").value = String(app.currency === "LBP" ? Math.round(Number(b.est || 0) * mult) : Number(b.est || 0));
-    byId("beAct").value = String(app.currency === "LBP" ? Math.round(Number(b.act || 0) * mult) : Number(b.act || 0));
+    byId("beEst").value = String(isLbp() ? Math.round(Number(b.est || 0) * mult) : Number(b.est || 0));
+    byId("beAct").value = String(isLbp() ? Math.round(Number(b.act || 0) * mult) : Number(b.act || 0));
     byId("beStage").value = b.stage || "Planned";
     openModalDialog("budgetEditDialog");
   }
@@ -531,66 +419,31 @@
   const forms = {
     venue: f => {
       const v = vals(f);
-      return act(
-        "/shortlist/custom",
-        { name: v.name, town: v.town, notes: v.notes || "Private family property" },
-        "Custom venue added to your shortlist.",
-        "Could not save custom venue."
-      );
+      return act("/shortlist/custom", { name: v.name, town: v.town, notes: v.notes || "Private family property" }, "Custom venue added to your shortlist.", "Could not save custom venue.");
     },
     "shortlist-edit": f => {
       const v = vals(f);
-      return act(
-        `/shortlist/${Number(v.row_id)}/update`,
-        { status: v.status, rating: v.rating || "", notes: v.notes || "" },
-        "Shortlist notes and status updated.",
-        "Could not update shortlist item."
-      );
+      return act(`/shortlist/${Number(v.row_id)}/update`, { status: v.status, rating: v.rating || "", notes: v.notes || "" }, "Shortlist notes and status updated.", "Could not update shortlist item.");
     },
     guest: f => {
       const v = vals(f);
-      return act(
-        "/guests/add",
-        { name: v.name, phone: v.phone, status: v.status, plus_ones: Number(v.plus_ones) || 0, dietary_notes: v.dietary_notes || "None" },
-        `Added ${v.name} to your guest list.`,
-        "Could not add guest."
-      );
+      return act("/guests/add", { name: v.name, phone: v.phone, status: v.status, plus_ones: Number(v.plus_ones) || 0, dietary_notes: v.dietary_notes || "None" }, `Added ${v.name} to your guest list.`, "Could not add guest.");
     },
     "guest-edit": f => {
       const v = vals(f);
-      return act(
-        `/guests/${Number(v.guest_id)}/edit`,
-        { name: v.name, phone: v.phone, status: v.status, plus_ones: Number(v.plus_ones) || 0, dietary_notes: v.dietary_notes || "None" },
-        `Updated ${v.name}.`,
-        "Could not update guest."
-      );
+      return act(`/guests/${Number(v.guest_id)}/edit`, { name: v.name, phone: v.phone, status: v.status, plus_ones: Number(v.plus_ones) || 0, dietary_notes: v.dietary_notes || "None" }, `Updated ${v.name}.`, "Could not update guest.");
     },
     budget: f => {
       const v = vals(f);
-      return act(
-        "/budget/add",
-        { category: v.category, currency: v.currency, title: v.title, estimated: Number(v.est) || 0, actual: Number(v.act) || 0, stage: v.stage },
-        "Expense line saved.",
-        "Could not save expense."
-      );
+      return act("/budget/add", { category: v.category, currency: v.currency, title: v.title, estimated: Number(v.est) || 0, actual: Number(v.act) || 0, stage: v.stage }, "Expense line saved.", "Could not save expense.");
     },
     "budget-edit": f => {
       const v = vals(f);
-      return act(
-        `/budget/${Number(v.item_id)}/edit`,
-        { category: v.category, currency: v.currency, title: v.title, estimated: Number(v.estimated) || 0, actual: Number(v.actual) || 0, stage: v.stage },
-        "Expense line updated.",
-        "Could not update expense."
-      );
+      return act(`/budget/${Number(v.item_id)}/edit`, { category: v.category, currency: v.currency, title: v.title, estimated: Number(v.estimated) || 0, actual: Number(v.actual) || 0, stage: v.stage }, "Expense line updated.", "Could not update expense.");
     },
     provider: f => {
       const v = vals(f);
-      return act(
-        "/bookings/custom-provider",
-        { name: v.name, category: v.category || "Custom Vendor", estimated_amount: Number(v.est) || 0, currency: app.currency },
-        `Added custom provider "${v.name}".`,
-        "Could not save custom provider."
-      );
+      return act("/bookings/custom-provider", { name: v.name, category: v.category || "Custom Vendor", estimated_amount: Number(v.est) || 0, currency: app.currency }, `Added custom provider "${v.name}".`, "Could not save custom provider.");
     },
     message: async f => {
       const message = vals(f).message;
@@ -598,12 +451,7 @@
         return null;
       }
       const v = app.venues.find(x => x.id === provider);
-      const d = await act(
-        "/messages/provider",
-        { provider_code: provider, target_name: v ? v.name : "", target_city: v ? v.region : "Lebanon", message },
-        null,
-        "Could not send message."
-      );
+      const d = await act("/messages/provider", { provider_code: provider, target_name: v ? v.name : "", target_city: v ? v.region : "Lebanon", message }, null, "Could not send message.");
       if (d && d.ok) {
         toast(`Message sent to ${d.providerName} on 3a2belkon!`);
       }
@@ -613,11 +461,7 @@
 
   document.addEventListener("submit", async e => {
     const form = e.target;
-    if (!(form instanceof HTMLFormElement)) {
-      return;
-    }
-    const name = form.dataset.form;
-    if (!name || !forms[name]) {
+    if (!(form instanceof HTMLFormElement) || !form.dataset.form || !forms[form.dataset.form]) {
       return;
     }
     e.preventDefault();
@@ -625,6 +469,7 @@
       form.reportValidity();
       return;
     }
+    const name = form.dataset.form;
     const d = await forms[name](form);
     if (d && d.ok) {
       const parentDialog = form.closest("dialog");
@@ -641,11 +486,11 @@
   });
 
   const POSTS = {
-    "remove-custom": id => `/shortlist/${id}/delete`,
-    "delete-guest": id => `/guests/${id}/delete`,
-    "cycle-budget": id => `/budget/${id}/cycle`,
-    "delete-budget": id => `/budget/${id}/delete`,
-    "delete-booking": id => `/bookings/${id}/delete`
+    "remove-custom": id => `/shortlist/${Number(id)}/delete`,
+    "delete-guest": id => `/guests/${Number(id)}/delete`,
+    "cycle-budget": id => `/budget/${Number(id)}/cycle`,
+    "delete-budget": id => `/budget/${Number(id)}/delete`,
+    "delete-booking": id => `/bookings/${Number(id)}/delete`
   };
 
   document.addEventListener("click", e => {
@@ -663,7 +508,7 @@
           }
         }
       } catch (_err) {
-        // Allow standard anchor navigation
+        // Standard anchor navigation
       }
     }
 
@@ -677,37 +522,21 @@
       if (dlg && dlg.open) {
         dlg.close();
       }
-      return;
-    }
-    if (action === "edit-shortlist") {
+    } else if (action === "edit-shortlist") {
       openShortlistEdit(dbid);
-      return;
-    }
-    if (action === "edit-guest") {
+    } else if (action === "edit-guest") {
       openGuestEdit(dbid);
-      return;
-    }
-    if (action === "edit-budget") {
+    } else if (action === "edit-budget") {
       openBudgetEdit(dbid);
-      return;
-    }
-    if (POSTS[action]) {
+    } else if (POSTS[action]) {
       act(POSTS[action](dbid));
-      return;
-    }
-    if (action === "remove-saved") {
+    } else if (action === "remove-saved") {
       act("/shortlist/toggle", { venue_code: id });
-      return;
-    }
-    if (action === "toggle-rsvp") {
+    } else if (action === "toggle-rsvp") {
       act("/wedding/rsvp-toggle", {}, "RSVP link updated.");
-      return;
-    }
-    if (action === "rotate-rsvp") {
+    } else if (action === "rotate-rsvp") {
       act("/wedding/rsvp-rotate", {}, "Invitation link regenerated.");
-      return;
-    }
-    if (action === "select-provider") {
+    } else if (action === "select-provider") {
       provider = id;
       render();
     } else if (action === "open-chat" && id) {
@@ -733,12 +562,7 @@
         toast(`Updated exchange rate: 1 USD = ${app.lbpRate.toLocaleString()} LBP`);
       }
     } else if (t.dataset && t.dataset.action === "booking-status") {
-      const d = await act(
-        `/bookings/${t.dataset.dbid}/status`,
-        { status: t.value },
-        `Updated booking status to "${t.value}".`,
-        "Could not update booking status."
-      );
+      const d = await act(`/bookings/${Number(t.dataset.dbid)}/status`, { status: t.value }, `Updated booking status to "${t.value}".`, "Could not update booking status.");
       if (!d.ok) {
         render();
       }
@@ -748,16 +572,10 @@
       const prev = t.dataset.prevCurr || "USD";
       const next = t.value;
       if (prev !== next) {
-        const estEl = byId("beEst");
-        const actEl = byId("beAct");
-        const estVal = Number(estEl.value) || 0;
-        const actVal = Number(actEl.value) || 0;
-        if (next === "LBP") {
-          estEl.value = String(Math.round(estVal * app.lbpRate));
-          actEl.value = String(Math.round(actVal * app.lbpRate));
-        } else {
-          estEl.value = String(Number((estVal / app.lbpRate).toFixed(2)));
-          actEl.value = String(Number((actVal / app.lbpRate).toFixed(2)));
+        for (const fieldId of ["beEst", "beAct"]) {
+          const inp = byId(fieldId);
+          const v = Number(inp.value) || 0;
+          inp.value = String(next === "LBP" ? Math.round(v * app.lbpRate) : Number((v / app.lbpRate).toFixed(2)));
         }
         t.dataset.prevCurr = next;
       }
@@ -765,24 +583,12 @@
     }
   });
 
-  window.pageHandlesCurrency = true;
-  document.querySelectorAll(".curr-btn").forEach(b =>
-    b.addEventListener("click", async () => {
-      const { data } = await apiPost("/preferences/currency", { currency: b.dataset.curr });
-      if (!data.ok) {
-        return;
-      }
-      app.currency = data.currency;
-      byId("bCurrency").value = app.currency;
-      syncPlaceholders();
-      render();
-      toast(
-        isLbp()
-          ? `Switched display to Lebanese Pounds (1 USD = ${app.lbpRate.toLocaleString()} LBP)`
-          : "Switched display to US Dollars ($ USD)"
-      );
-    })
-  );
+  bindCurrencyButtons(() => {
+    byId("bCurrency").value = app.currency;
+    syncPlaceholders();
+    render();
+    toast(isLbp() ? `Switched display to Lebanese Pounds (1 USD = ${app.lbpRate.toLocaleString()} LBP)` : "Switched display to US Dollars ($ USD)");
+  });
 
   byId("lbpRate").value = String(app.lbpRate);
   setTab(app.activeTab);

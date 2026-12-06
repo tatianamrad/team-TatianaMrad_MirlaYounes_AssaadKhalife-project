@@ -1,7 +1,7 @@
 /*
  * static/js/site.js -- Runs on every page (loaded with defer by base.html).
- * Controls color-scheme theme persistence, the slide-out navigation drawer,
- * and the welcome flash dismiss button.
+ * Controls color-scheme persistence, navigation drawer, home search redirect,
+ * welcome flash dismiss, and the site-wide 3a2belkon AI Concierge drawer.
  */
 (() => {
   const STORAGE_KEY = "color-scheme";
@@ -10,6 +10,18 @@
     schemeMeta && (schemeMeta.content === "light" || schemeMeta.content === "dark")
       ? schemeMeta.content
       : null;
+
+  const readCsrf = () => {
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? meta.getAttribute("content") || "" : "";
+  };
+
+  const jsonHeaders = () => ({
+    "Content-Type": "application/json",
+    Accept: "application/json",
+    "X-Requested-With": "XMLHttpRequest",
+    "X-CSRFToken": readCsrf()
+  });
 
   function readStoredScheme() {
     try {
@@ -28,7 +40,7 @@
         localStorage.removeItem(STORAGE_KEY);
       }
     } catch (_err) {
-      // Ignore storage errors when blocked by browser privacy settings
+      // Ignore storage errors under strict privacy settings
     }
   }
 
@@ -44,45 +56,31 @@
   }
 
   async function syncServerScheme(stored) {
-    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
-    const csrf = csrfMeta ? csrfMeta.getAttribute("content") || "" : "";
-    if (!csrf) {
+    if (!readCsrf()) {
       return;
     }
     try {
-      const response = await fetch("/preferences/theme", {
+      await fetch("/preferences/theme", {
         method: "POST",
         credentials: "same-origin",
         keepalive: true,
-        headers: {
-          "Content-Type": "application/json",
-          "Accept": "application/json",
-          "X-Requested-With": "XMLHttpRequest",
-          "X-CSRFToken": csrf
-        },
+        headers: jsonHeaders(),
         body: JSON.stringify({ scheme: stored || "" })
       });
-      if (!response.ok) {
-        return;
-      }
     } catch (_err) {
-      // Non-fatal: client-side meta tag still applies immediately
+      // Non-fatal: client-side theme attribute still applies immediately
     }
   }
 
-  function getSystemScheme() {
-    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
-      ? "dark"
-      : "light";
-  }
+  const getSystemScheme = () =>
+    window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 
-  function getRenderedScheme() {
+  const getRenderedScheme = () => {
     if (schemeMeta && (schemeMeta.content === "light" || schemeMeta.content === "dark")) {
       return schemeMeta.content;
     }
-    const stored = readStoredScheme();
-    return stored || getSystemScheme();
-  }
+    return readStoredScheme() || getSystemScheme();
+  };
 
   const initialStored = readStoredScheme();
   if (initialStored) {
@@ -99,8 +97,7 @@
 
   window.addEventListener("storage", e => {
     if (e.key === STORAGE_KEY) {
-      const next = e.newValue === "light" || e.newValue === "dark" ? e.newValue : null;
-      applyScheme(next);
+      applyScheme(e.newValue === "light" || e.newValue === "dark" ? e.newValue : null);
     }
   });
 
@@ -108,8 +105,7 @@
   if (themeToggle) {
     themeToggle.addEventListener("click", () => {
       const target = getRenderedScheme() === "dark" ? "light" : "dark";
-      const systemScheme = getSystemScheme();
-      const nextStored = target === systemScheme ? null : target;
+      const nextStored = target === getSystemScheme() ? null : target;
       writeStoredScheme(nextStored);
       applyScheme(nextStored);
       syncServerScheme(nextStored);
@@ -126,6 +122,25 @@
     });
   }
 
+  // Home page search enhancer (routes vendor categories to /services)
+  const homeSearchForm = document.getElementById("lxSearch");
+  if (homeSearchForm) {
+    homeSearchForm.addEventListener("submit", e => {
+      const region = homeSearchForm.elements.region ? homeSearchForm.elements.region.value : "";
+      const what = homeSearchForm.elements.looking_for ? homeSearchForm.elements.looking_for.value : "venues";
+      if (what === "venues") {
+        return;
+      }
+      e.preventDefault();
+      const params = new URLSearchParams({ category: what });
+      if (region) {
+        params.set("city", region);
+      }
+      window.location.assign(`/services?${params.toString()}`);
+    });
+  }
+
+  // Slide-out burger menu drawer
   const menuBtn = document.getElementById("lxMenuBtn");
   const closeBtn = document.getElementById("lxCloseBtn");
   const drawer = document.getElementById("lxDrawer");
@@ -134,13 +149,10 @@
     const openMenu = () => {
       drawer.hidden = false;
       backdrop.hidden = false;
-      requestAnimationFrame(() => {
-        document.body.classList.add("lx-menu-open");
-      });
+      requestAnimationFrame(() => document.body.classList.add("lx-menu-open"));
       menuBtn.setAttribute("aria-expanded", "true");
       closeBtn.focus();
     };
-
     const closeMenu = () => {
       document.body.classList.remove("lx-menu-open");
       menuBtn.setAttribute("aria-expanded", "false");
@@ -150,7 +162,6 @@
       }, 250);
       menuBtn.focus();
     };
-
     menuBtn.addEventListener("click", openMenu);
     closeBtn.addEventListener("click", closeMenu);
     backdrop.addEventListener("click", closeMenu);
@@ -161,7 +172,7 @@
     });
   }
 
-  // ---------- Site-Wide 3a2belkon AI Concierge (Couples + Tracked Guests) ----------
+  // ---------- Site-Wide 3a2belkon AI Concierge (Zero innerHTML, Internal Links Only) ----------
   const aiDrawer = document.getElementById("aiDrawer");
   const aiFab = document.getElementById("aiFab");
   const aiLog = document.getElementById("aiLog");
@@ -170,7 +181,6 @@
   const aiQuota = document.getElementById("aiQuota");
 
   if (aiDrawer && aiLog && aiForm && aiInput) {
-    const ALLOWED_CHAT_PROTOCOLS = new Set(["http:", "https:", "mailto:", "tel:"]);
     const DASHBOARD_TAB_LABELS = {
       shortlist: "Venue Shortlist",
       guests: "Guest List & RSVP",
@@ -178,41 +188,29 @@
       bookings: "Bookings",
       messages: "Vendor Messages"
     };
+    const ROUTE_LABELS = {
+      "/": "3a2belkon Home",
+      "/venues": "Venues Directory",
+      "/services": "Vendors Directory",
+      "/profile": "My Profile",
+      "/onboarding": "Wedding Setup"
+    };
 
-    const safeInternalHref = raw => {
-      const trimmed = String(raw || "").trim();
-      if (
-        !trimmed ||
-        !trimmed.startsWith("/") ||
-        trimmed.startsWith("//") ||
-        trimmed.startsWith("/\\") ||
-        trimmed.includes("\\")
-      ) {
+    const sanitizeInternalHref = raw => {
+      const trimmed = String(raw || "").replace(/[\u0000-\u001F\u007F]/g, "").trim();
+      if (!trimmed || !trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.includes("\\")) {
         return "#";
       }
       return trimmed;
     };
 
-    const safeExternalHref = raw => {
-      const trimmed = String(raw || "").trim();
-      if (!trimmed || trimmed.startsWith("//") || trimmed.includes("\\")) {
-        return "#";
-      }
-      try {
-        const parsed = new URL(trimmed, window.location.origin);
-        return ALLOWED_CHAT_PROTOCOLS.has(parsed.protocol) ? trimmed : "#";
-      } catch (_err) {
-        return "#";
-      }
-    };
-
     const normalizeChatHref = rawUrl => {
-      const trimmed = String(rawUrl || "").trim();
+      const trimmed = String(rawUrl || "").replace(/[\u0000-\u001F\u007F]/g, "").trim();
       if (!trimmed) {
-        return { href: "#", external: false };
+        return "#";
       }
       if (trimmed.startsWith("/")) {
-        return { href: safeInternalHref(trimmed), external: false };
+        return sanitizeInternalHref(trimmed);
       }
       try {
         const parsed = new URL(trimmed, window.location.origin);
@@ -222,13 +220,12 @@
           parsed.hostname === "127.0.0.1" ||
           parsed.hostname === "localhost";
         if (isSameApp) {
-          const rel = `${parsed.pathname || "/"}${parsed.search || ""}${parsed.hash || ""}`;
-          return { href: safeInternalHref(rel), external: false };
+          return sanitizeInternalHref(`${parsed.pathname || "/"}${parsed.search || ""}${parsed.hash || ""}`);
         }
-        return { href: safeExternalHref(trimmed), external: true };
       } catch (_err) {
-        return { href: "#", external: false };
+        // Reject malformed or cross-origin URLs
       }
+      return "#";
     };
 
     const friendlyChatLabel = (href, explicitLabel = "") => {
@@ -236,8 +233,7 @@
       if (cleaned && !/^https?:\/\//i.test(cleaned) && !cleaned.startsWith("/")) {
         return cleaned;
       }
-      const catalogVenues =
-        typeof app !== "undefined" && app && Array.isArray(app.venues) ? app.venues : [];
+      const catalogVenues = typeof app !== "undefined" && app && Array.isArray(app.venues) ? app.venues : [];
       try {
         const parsed = new URL(href, window.location.origin);
         if (parsed.pathname === "/map") {
@@ -249,20 +245,7 @@
           return "Venues Map";
         }
         if (parsed.pathname === "/dashboard") {
-          const tab = parsed.searchParams.get("tab") || "";
-          return DASHBOARD_TAB_LABELS[tab] || "Couple Dashboard";
-        }
-        if (parsed.pathname === "/venues") {
-          return "Venues Directory";
-        }
-        if (parsed.pathname === "/services") {
-          return "Vendors Directory";
-        }
-        if (parsed.pathname === "/profile") {
-          return "My Profile";
-        }
-        if (parsed.pathname === "/onboarding") {
-          return "Wedding Setup";
+          return DASHBOARD_TAB_LABELS[parsed.searchParams.get("tab") || ""] || "Couple Dashboard";
         }
         if (parsed.pathname === "/auth") {
           return parsed.searchParams.get("mode") === "register" ? "Create an Account" : "Sign In";
@@ -270,30 +253,23 @@
         if (parsed.pathname.startsWith("/rsvp/")) {
           return "Guest RSVP Page";
         }
-        if (parsed.pathname === "/") {
-          return "3a2belkon Home";
-        }
-        if (parsed.origin !== window.location.origin && parsed.hostname) {
-          return parsed.hostname.replace(/^www\./i, "");
+        if (ROUTE_LABELS[parsed.pathname]) {
+          return ROUTE_LABELS[parsed.pathname];
         }
       } catch (_err) {
-        // Use fallback label below
+        // Fallback label below
       }
-      return "Open Link";
+      return "Open Page";
     };
 
     const buildChatLinkNode = (rawUrl, explicitLabel = "") => {
-      const { href, external } = normalizeChatHref(rawUrl);
+      const href = normalizeChatHref(rawUrl);
       if (href === "#") {
         return document.createTextNode(explicitLabel || rawUrl);
       }
       const anchor = document.createElement("a");
       anchor.setAttribute("href", href);
       anchor.className = "chat-link";
-      if (external) {
-        anchor.setAttribute("target", "_blank");
-        anchor.setAttribute("rel", "noopener noreferrer");
-      }
       anchor.textContent = friendlyChatLabel(href, explicitLabel);
       return anchor;
     };
@@ -327,8 +303,7 @@
           }
         } else if (match[5] !== undefined) {
           const prevChar = startIdx > 0 ? line[startIdx - 1] : "";
-          const startsBareSlash = match[5].startsWith("/");
-          if (startsBareSlash && /[A-Za-z0-9]/.test(prevChar)) {
+          if (match[5].startsWith("/") && /[A-Za-z0-9]/.test(prevChar)) {
             nodes.push(document.createTextNode(fullMatch));
           } else {
             let cleanRaw = match[5];
@@ -358,16 +333,13 @@
       if (variant === "user") {
         p.textContent = String(text || "");
       } else {
-        const normalized = String(text || "").replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n");
-        const lines = normalized.split("\n");
-        for (let i = 0; i < lines.length; i += 1) {
+        const lines = String(text || "").replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n").split("\n");
+        lines.forEach((ln, i) => {
           if (i > 0) {
             p.appendChild(document.createElement("br"));
           }
-          for (const node of parseChatLineNodes(lines[i])) {
-            p.appendChild(node);
-          }
-        }
+          p.append(...parseChatLineNodes(ln));
+        });
       }
       aiLog.appendChild(p);
       aiLog.scrollTop = aiLog.scrollHeight;
@@ -397,26 +369,16 @@
 
     let sendingAi = false;
     const sendAiPrompt = async () => {
-      if (sendingAi) {
-        return;
-      }
       const prompt = aiInput.value.trim();
-      if (!prompt) {
+      if (sendingAi || !prompt) {
         return;
       }
-      const csrfMeta = document.querySelector('meta[name="csrf-token"]');
-      const csrf = csrfMeta ? csrfMeta.getAttribute("content") || "" : "";
       sendingAi = true;
       try {
         const response = await fetch("/chat", {
           method: "POST",
           credentials: "same-origin",
-          headers: {
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-            "X-Requested-With": "XMLHttpRequest",
-            "X-CSRFToken": csrf
-          },
+          headers: jsonHeaders(),
           body: JSON.stringify({ prompt })
         });
         let data = {};
@@ -431,10 +393,7 @@
           document.dispatchEvent(new CustomEvent("concierge:usage", { detail: data }));
         }
         if (!response.ok || !data.ok) {
-          appendBubble(
-            data.error || "Could not process prompt.",
-            data.piiBlocked || data.quotaExceeded ? "warn" : "error"
-          );
+          appendBubble(data.error || "Could not process prompt.", data.piiBlocked || data.quotaExceeded ? "warn" : "error");
           return;
         }
         appendBubble(prompt, "user");

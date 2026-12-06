@@ -1,5 +1,5 @@
 /*
- * static/utils.js -- Shared UI, safe DOM builders, header account slot,
+ * static/utils.js -- Shared state, safe DOM & URL builders, header account slot,
  * currency switcher, password visibility toggle, and CSRF-protected fetch client.
  */
 
@@ -22,8 +22,7 @@ app.lbpRate = Number(app.lbpRate) >= 1000 ? Number(app.lbpRate) : 89500;
 
 function getCsrfToken() {
   const meta = document.querySelector('meta[name="csrf-token"]');
-  const metaVal = meta ? meta.getAttribute("content") : "";
-  return String(app.csrfToken || metaVal || "");
+  return String(app.csrfToken || (meta ? meta.getAttribute("content") : "") || "");
 }
 
 function setCsrfToken(nextToken) {
@@ -40,43 +39,33 @@ if (app.csrfToken) {
   setCsrfToken(app.csrfToken);
 }
 
-// 24 rolling calendar months starting from the current month
 const months = (() => {
   const names = [
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December"
   ];
-  const list = [];
   const today = new Date();
-  for (let i = 0; i < 24; i += 1) {
+  return Array.from({ length: 24 }, (_, i) => {
     const d = new Date(today.getFullYear(), today.getMonth() + i, 1);
     const y = d.getFullYear();
     const m = d.getMonth() + 1;
-    list.push({
-      name: `${names[m - 1]} ${y}`,
-      y,
-      m,
-      days: new Date(y, m, 0).getDate(),
-      pad: d.getDay()
-    });
-  }
-  return list;
+    return { name: `${names[m - 1]} ${y}`, y, m, days: new Date(y, m, 0).getDate(), pad: d.getDay() };
+  });
 })();
 
 // ---------- Safe DOM Construction & URL Scheme Guards (zero innerHTML) ----------
 const SAFE_URL_PROTOCOLS = new Set(["http:", "https:", "mailto:", "tel:"]);
 const URL_ATTRS = new Set(["href", "src", "action", "formaction", "xlink:href"]);
+const CTRL_CHARS_RE = /[\u0000-\u001F\u007F]/g;
+const HAS_CTRL_CHAR_RE = /[\u0000-\u001F\u007F]/;
 
 function safeUrl(raw) {
-  const trimmed = String(raw === null || raw === undefined ? "" : raw).trim();
-  if (!trimmed) {
+  const trimmed = String(raw === null || raw === undefined ? "" : raw).replace(CTRL_CHARS_RE, "").trim();
+  if (!trimmed || trimmed.startsWith("//") || trimmed.includes("\\")) {
     return "#";
   }
   if (trimmed.startsWith("#") || trimmed.startsWith("?")) {
     return trimmed;
-  }
-  if (trimmed.startsWith("//") || trimmed.startsWith("/\\") || trimmed.includes("\\")) {
-    return "#";
   }
   try {
     const parsed = new URL(trimmed, window.location.origin);
@@ -87,14 +76,12 @@ function safeUrl(raw) {
 }
 
 function safeInternalPath(raw, fallback = "/") {
-  const trimmed = String(raw === null || raw === undefined ? "" : raw).trim();
-  if (
-    !trimmed ||
-    !trimmed.startsWith("/") ||
-    trimmed.startsWith("//") ||
-    trimmed.startsWith("/\\") ||
-    trimmed.includes("\\")
-  ) {
+  const str = String(raw === null || raw === undefined ? "" : raw);
+  if (HAS_CTRL_CHAR_RE.test(str)) {
+    return fallback;
+  }
+  const trimmed = str.trim();
+  if (!trimmed || !trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.includes("\\")) {
     return fallback;
   }
   return trimmed;
@@ -105,11 +92,7 @@ function appendChildren(parent, children) {
     if (Array.isArray(child)) {
       appendChildren(parent, child);
     } else if (child !== null && child !== undefined && child !== false) {
-      if (child instanceof Node) {
-        parent.appendChild(child);
-      } else {
-        parent.appendChild(document.createTextNode(String(child)));
-      }
+      parent.appendChild(child instanceof Node ? child : document.createTextNode(String(child)));
     }
   }
 }
@@ -151,8 +134,7 @@ function domEl(tag, attrs, ...children) {
 }
 
 function svgEl(tag, attrs, ...children) {
-  const ns = "http://www.w3.org/2000/svg";
-  const node = document.createElementNS(ns, tag);
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
   if (attrs && typeof attrs === "object") {
     for (const [key, val] of Object.entries(attrs)) {
       if (val === null || val === undefined || val === false || /^on/i.test(key)) {
@@ -169,24 +151,12 @@ function svgEl(tag, attrs, ...children) {
   return node;
 }
 
-function escapeHtml(value) {
-  const str = value === null || value === undefined ? "" : String(value);
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
 function encodeParam(value) {
-  const str = value === null || value === undefined ? "" : String(value);
-  return encodeURIComponent(str);
+  return encodeURIComponent(value === null || value === undefined ? "" : String(value));
 }
 
 function safeId(value) {
-  const str = value === null || value === undefined ? "" : String(value);
-  return str.replace(/[^A-Za-z0-9_-]/g, "");
+  return (value === null || value === undefined ? "" : String(value)).replace(/[^A-Za-z0-9_-]/g, "");
 }
 
 function hasCoords(obj) {
@@ -206,11 +176,11 @@ function currentWedding() {
 
 function buildCleanFilterUrl(base, params, hash) {
   const qs = new URLSearchParams();
-  Object.entries(params || {}).forEach(([key, val]) => {
+  for (const [key, val] of Object.entries(params || {})) {
     if (val !== null && val !== undefined && String(val).trim() !== "") {
       qs.set(key, String(val).trim());
     }
-  });
+  }
   const query = qs.toString();
   const suffix = hash ? `#${String(hash).replace(/^#/, "")}` : "";
   return `${base || "/"}${query ? `?${query}` : ""}${suffix}`;
@@ -219,19 +189,17 @@ function buildCleanFilterUrl(base, params, hash) {
 // ---------- Money Formatting ----------
 function formatMoney(usd) {
   const n = Number(usd) || 0;
-  if (app.currency === "LBP") {
-    return `${Math.round(n * app.lbpRate).toLocaleString("en-US")} LBP`;
-  }
-  return `$${Math.round(n).toLocaleString("en-US")}`;
+  return app.currency === "LBP"
+    ? `${Math.round(n * app.lbpRate).toLocaleString("en-US")} LBP`
+    : `$${Math.round(n).toLocaleString("en-US")}`;
 }
 
 function formatMoneyCompact(usd) {
   const n = Number(usd) || 0;
   const lbp = app.currency === "LBP";
   const v = lbp ? n * app.lbpRate : n;
-  const units = [[1e9, "B"], [1e6, "M"], [1e3, "K"]];
   let text = Math.round(v).toLocaleString("en-US");
-  for (const [threshold, suffix] of units) {
+  for (const [threshold, suffix] of [[1e9, "B"], [1e6, "M"], [1e3, "K"]]) {
     if (Math.abs(v) >= threshold) {
       text = `${(v / threshold).toFixed(1).replace(/\.0$/, "")}${suffix}`;
       break;
@@ -246,13 +214,19 @@ function formatDualMoneyNode(usd) {
     ? `$${Math.round(n).toLocaleString("en-US")}`
     : `${Math.round(n * app.lbpRate).toLocaleString("en-US")} LBP`;
   const frag = document.createDocumentFragment();
-  frag.appendChild(document.createTextNode(formatMoney(n)));
-  frag.appendChild(document.createElement("br"));
-  frag.appendChild(domEl("small", { className: "muted" }, other));
+  frag.append(formatMoney(n), document.createElement("br"), domEl("small", { className: "muted" }, other));
   return frag;
 }
 
 // ---------- Authenticated Fetch Client ----------
+const HTTP_STATUS_FALLBACKS = {
+  400: "Your session expired. Please refresh the page and try again.",
+  401: "Please sign in to continue.",
+  403: "You do not have permission to perform this action.",
+  404: "Not found.",
+  429: "Too many requests. Please wait a moment and try again."
+};
+
 async function apiPost(path, body) {
   let response = null;
   let data = { ok: false };
@@ -262,7 +236,7 @@ async function apiPost(path, body) {
       credentials: "same-origin",
       headers: {
         "Content-Type": "application/json",
-        "Accept": "application/json",
+        Accept: "application/json",
         "X-Requested-With": "XMLHttpRequest",
         "X-CSRFToken": getCsrfToken()
       },
@@ -270,22 +244,14 @@ async function apiPost(path, body) {
     });
 
     const isJson = (response.headers.get("Content-Type") || "").includes("application/json");
-    if (isJson) {
-      data = await response.json();
-    } else {
-      data = { ok: response.ok };
-    }
+    data = isJson ? await response.json() : { ok: response.ok };
 
     if (!response.ok) {
-      const fallbackMsg =
+      throw new Error(
         (data && data.error) ||
-        (response.status === 400 ? "Your session expired. Please refresh the page and try again." : "") ||
-        (response.status === 401 ? "Please sign in to continue." : "") ||
-        (response.status === 403 ? "You do not have permission to perform this action." : "") ||
-        (response.status === 404 ? "Not found." : "") ||
-        (response.status === 429 ? "Too many requests. Please wait a moment and try again." : "") ||
-        "Something went wrong on the server. Please try again.";
-      throw new Error(fallbackMsg);
+          HTTP_STATUS_FALLBACKS[response.status] ||
+          "Something went wrong on the server. Please try again."
+      );
     }
   } catch (err) {
     const message = err instanceof Error && err.message
@@ -319,12 +285,7 @@ let toastTimer = null;
 function toast(message) {
   let el = document.getElementById("toastEl");
   if (!el) {
-    el = domEl("output", {
-      id: "toastEl",
-      className: "toast",
-      role: "status",
-      "aria-live": "polite"
-    });
+    el = domEl("output", { id: "toastEl", className: "toast", role: "status", "aria-live": "polite" });
     document.body.appendChild(el);
   }
   el.textContent = String(message || "");
@@ -350,42 +311,24 @@ function renderHeaderAccountSlot(opts = {}) {
     const w = currentWedding();
     if (w) {
       const coupleLabel = w.couple || "My wedding";
-      const link = domEl(
-        "a",
-        {
-          href: "/dashboard",
-          className: "lx-account",
-          "aria-label": `${coupleLabel} — Planning Dashboard`
-        },
-        domEl("span", { className: "lx-avatar", "aria-hidden": "true" }, coupleInitials(w.couple)),
-        domEl("span", { className: "lx-link-btn" }, coupleLabel)
+      slot.replaceChildren(
+        domEl(
+          "a",
+          { href: "/dashboard", className: "lx-account", "aria-label": `${coupleLabel} — Planning Dashboard` },
+          domEl("span", { className: "lx-avatar", "aria-hidden": "true" }, coupleInitials(w.couple)),
+          domEl("span", { className: "lx-link-btn" }, coupleLabel)
+        )
       );
-      slot.replaceChildren(link);
     } else {
       const next = encodeParam(window.location.pathname + window.location.search);
-      const signInLink = domEl(
-        "a",
-        {
-          className: "lx-btn lx-btn-dark",
-          id: "headerSignIn",
-          href: `/auth?mode=login&next=${next}`
-        },
-        "Log in"
-      );
+      const signInLink = domEl("a", { className: "lx-btn lx-btn-dark", id: "headerSignIn", href: `/auth?mode=login&next=${next}` }, "Log in");
       if (typeof opts.onSignInClick === "function") {
         signInLink.addEventListener("click", e => {
           e.preventDefault();
           opts.onSignInClick();
         });
       }
-      const signUpLink = domEl(
-        "a",
-        {
-          className: "lx-btn lx-btn-rose",
-          href: `/auth?mode=register&next=${next}`
-        },
-        "Sign up"
-      );
+      const signUpLink = domEl("a", { className: "lx-btn lx-btn-rose", href: `/auth?mode=register&next=${next}` }, "Sign up");
       slot.replaceChildren(signInLink, " ", signUpLink);
     }
   }
@@ -401,19 +344,30 @@ function markActiveCurrency() {
 }
 markActiveCurrency();
 
+function bindCurrencyButtons(onChanged) {
+  window.pageHandlesCurrency = true;
+  document.querySelectorAll(".curr-btn[data-curr]").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const { data } = await apiPost("/preferences/currency", { currency: btn.dataset.curr });
+      if (data.ok) {
+        app.currency = data.currency;
+        markActiveCurrency();
+        onChanged(data.currency);
+      }
+    });
+  });
+}
+
 document.addEventListener("click", async e => {
   const btn = e.target.closest(".curr-btn[data-curr]");
-  if (!btn || window.pageHandlesCurrency) {
+  if (!btn || window.pageHandlesCurrency || btn.dataset.curr === app.currency) {
     return;
   }
-  if (btn.dataset.curr === app.currency) {
-    return;
-  }
-  const result = await apiPost("/preferences/currency", { currency: btn.dataset.curr });
-  if (result.data.ok) {
+  const { data } = await apiPost("/preferences/currency", { currency: btn.dataset.curr });
+  if (data.ok) {
     window.location.reload();
   } else {
-    toast(result.data.error || "Could not change the currency.");
+    toast(data.error || "Could not change the currency.");
   }
 });
 
@@ -428,15 +382,7 @@ function createEyeSvg(closed) {
   }
   return svgEl(
     "svg",
-    {
-      viewBox: "0 0 24 24",
-      width: "20",
-      height: "20",
-      fill: "none",
-      stroke: "currentColor",
-      "stroke-width": "1.6",
-      "aria-hidden": "true"
-    },
+    { viewBox: "0 0 24 24", width: "20", height: "20", fill: "none", stroke: "currentColor", "stroke-width": "1.6", "aria-hidden": "true" },
     ...children
   );
 }
@@ -448,19 +394,12 @@ function addPasswordEyes() {
     }
     const wrap = domEl("span", { className: "pw-wrap" });
     input.parentNode.insertBefore(wrap, input);
-    wrap.appendChild(input);
-
     const btn = domEl(
       "button",
-      {
-        type: "button",
-        className: "pw-eye",
-        "aria-label": "Show password",
-        "aria-pressed": "false"
-      },
+      { type: "button", className: "pw-eye", "aria-label": "Show password", "aria-pressed": "false" },
       createEyeSvg(false)
     );
-    wrap.appendChild(btn);
+    wrap.append(input, btn);
 
     btn.addEventListener("click", () => {
       const reveal = input.type === "password";

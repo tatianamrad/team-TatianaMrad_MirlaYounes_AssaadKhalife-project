@@ -4,6 +4,7 @@
  * (strict ES6, addEventListener, zero innerHTML).
  */
 (() => {
+  const byId = id => document.getElementById(id);
   const mapView = {
     centerLat: 34.0550,
     centerLon: 35.6100,
@@ -16,81 +17,34 @@
     calMonthIdx: 1,
     pickedIso: null
   };
-
-  const filterState = {
-    activeKey: null
-  };
+  const filterState = { activeKey: null };
 
   // =========================================================================
   // 1. DROPDOWN FILTER BAR & CHIPS
   // =========================================================================
-  function activeDomainBasePath() {
-    if (mapView.listOpen) {
-      return mapView.dirMode === "vendors" ? "/services" : "/venues";
-    }
-    return "/map";
-  }
+  const activeDomainBasePath = () =>
+    mapView.listOpen ? (mapView.dirMode === "vendors" ? "/services" : "/venues") : "/map";
 
   function getFilterGroups() {
+    const byCat = cat => app.providers.filter(p => p.cat === cat).map(p => ({ label: p.name, expr: p.name }));
     return [
-      {
-        key: "region",
-        label: "Region",
-        title: "Region / District",
-        kind: "Region",
-        values: ["Keserwan", "Byblos", "Batroun", "Beirut", "Mount Lebanon"].map(r => ({ label: r, expr: r }))
-      },
-      {
-        key: "capacity",
-        label: "Guests",
-        title: "Guest Capacity",
-        kind: "Capacity",
-        values: ["200 guests", "300 guests", "400 guests", "500 guests"].map(g => ({ label: g, expr: g }))
-      },
+      { key: "region", title: "Region / District", kind: "Region", values: ["Keserwan", "Byblos", "Batroun", "Beirut", "Mount Lebanon"].map(r => ({ label: r, expr: r })) },
+      { key: "capacity", title: "Guest Capacity", kind: "Capacity", values: ["200 guests", "300 guests", "400 guests", "500 guests"].map(g => ({ label: g, expr: g })) },
       {
         key: "price",
-        label: "Budget",
         title: "Max Venue Price",
         kind: "Max Price",
-        values: [
-          { label: "≤ $8,000", expr: "under $8000" },
-          { label: "≤ $9,000", expr: "under $9000" },
-          { label: "≤ $10,000", expr: "under $10000" },
-          { label: "≤ $12,000", expr: "under $12000" }
-        ]
+        values: [8000, 9000, 10000, 12000].map(n => ({ label: `≤ $${n.toLocaleString("en-US")}`, expr: `under $${n}` }))
       },
       {
         key: "month",
-        label: "Date",
         title: "Open Month (2027)",
         kind: "Open Date",
-        values: [
-          { label: "Open in July 2027", expr: "July" },
-          { label: "Open in August 2027", expr: "August" },
-          { label: "Open in September 2027", expr: "September" }
-        ]
+        values: ["July", "August", "September"].map(m => ({ label: `Open in ${m} 2027`, expr: m }))
       },
-      {
-        key: "traiteur",
-        label: "Traiteur",
-        title: "Contracted Traiteur",
-        kind: "Traiteur",
-        values: app.providers.filter(p => p.cat === "traiteur").map(p => ({ label: p.name, expr: p.name }))
-      },
-      {
-        key: "photographer",
-        label: "Photographer",
-        title: "Contracted Photographer",
-        kind: "Photographer",
-        values: app.providers.filter(p => p.cat === "photographer").map(p => ({ label: p.name, expr: p.name }))
-      },
-      {
-        key: "zaffe",
-        label: "Zaffe",
-        title: "Contracted Zaffe",
-        kind: "Zaffe",
-        values: app.providers.filter(p => p.cat === "zaffe").map(p => ({ label: p.name, expr: p.name }))
-      }
+      { key: "traiteur", title: "Contracted Traiteur", kind: "Traiteur", values: byCat("traiteur") },
+      { key: "photographer", title: "Contracted Photographer", kind: "Photographer", values: byCat("photographer") },
+      { key: "zaffe", title: "Contracted Zaffe", kind: "Zaffe", values: byCat("zaffe") }
     ];
   }
 
@@ -102,63 +56,39 @@
     return parts.join(" ").trim();
   }
 
-  function focusDomainInput(e) {
-    if (e.target.closest("button") || e.target.closest(".filter-dropdown-menu")) {
-      return;
-    }
-    document.getElementById("domainSearchInput").focus();
-  }
-
   function syncFilterButtonStates() {
-    const tokens = app.parsedDomainTokens || [];
-    const activeKinds = new Set(tokens.map(t => t.kind));
+    const activeKinds = new Set((app.parsedDomainTokens || []).map(t => t.kind));
     const groupByKey = Object.fromEntries(getFilterGroups().map(g => [g.key, g]));
-
     document.querySelectorAll(".filter-pill-btn[data-filter-key]").forEach(btn => {
-      const key = btn.getAttribute("data-filter-key");
+      const key = btn.dataset.filterKey;
       const grp = groupByKey[key];
-      const isOpen = filterState.activeKey === key;
-      const hasVal = grp && activeKinds.has(grp.kind);
-      btn.setAttribute("aria-expanded", String(isOpen));
-      btn.classList.toggle("has-selection", Boolean(hasVal));
+      btn.setAttribute("aria-expanded", String(filterState.activeKey === key));
+      btn.classList.toggle("has-selection", Boolean(grp && activeKinds.has(grp.kind)));
     });
   }
 
   function renderInlineDomainChipsAndSummary() {
-    const chipsEl = document.getElementById("inlineDomainChips");
-    const barEl = document.getElementById("activeFiltersBar");
-    const inp = document.getElementById("domainSearchInput");
+    const inp = byId("domainSearchInput");
     const tokens = app.parsedDomainTokens || [];
     const typed = inp ? inp.value.trim() : "";
 
-    chipsEl.replaceChildren(
+    byId("inlineDomainChips").replaceChildren(
       ...tokens.map((t, idx) =>
         domEl(
           "span",
           { className: "filter-chip" },
           domEl("span", null, `${t.kind}: ${t.label}`),
-          domEl(
-            "button",
-            {
-              type: "button",
-              className: "chip-remove-btn",
-              dataset: { action: "remove-domain-chip", idx },
-              "aria-label": `Remove ${t.label} filter`
-            },
-            "✕"
-          )
+          domEl("button", { type: "button", className: "chip-remove-btn", dataset: { action: "remove-domain-chip", idx }, "aria-label": `Remove ${t.label} filter` }, "✕")
         )
       )
     );
 
-    barEl.classList.toggle("has-items", tokens.length > 0 || Boolean(typed));
-
-    document.getElementById("compiledDomainQueryInput").value = app.domainQuery || "";
-    document.getElementById("domainSearchForm").setAttribute("action", activeDomainBasePath());
-
+    byId("activeFiltersBar").classList.toggle("has-items", tokens.length > 0 || Boolean(typed));
+    byId("compiledDomainQueryInput").value = app.domainQuery || "";
+    byId("domainSearchForm").setAttribute("action", activeDomainBasePath());
     syncFilterButtonStates();
 
-    const summaryEl = document.getElementById("domainMatchSummary");
+    const summaryEl = byId("domainMatchSummary");
     if (mapView.dirMode === "vendors") {
       const cnt = (app.filteredProviders || []).length;
       summaryEl.textContent = `${cnt} ${cnt === 1 ? "vendor" : "vendors"}`;
@@ -168,18 +98,6 @@
     }
   }
 
-  function positionFilterDropdown(btnEl) {
-    const menu = document.getElementById("domainSuggestPopover");
-    const anchor = document.getElementById("filterBarAnchor");
-    if (!btnEl || !anchor || !menu) {
-      return;
-    }
-    const anchorRect = anchor.getBoundingClientRect();
-    const btnRect = btnEl.getBoundingClientRect();
-    const leftOffset = Math.max(0, btnRect.left - anchorRect.left);
-    menu.style.setProperty("--pop-left", `${leftOffset}px`);
-  }
-
   function openFilterDropdown(key, btnEl) {
     if (filterState.activeKey === key) {
       closeDomainSuggestions();
@@ -187,78 +105,46 @@
     }
     filterState.activeKey = key;
     renderDomainSuggestions();
-    const menu = document.getElementById("domainSuggestPopover");
+    const menu = byId("domainSuggestPopover");
+    const anchor = byId("filterBarAnchor");
     menu.classList.add("open");
-    positionFilterDropdown(btnEl);
+    if (btnEl && anchor) {
+      const leftOffset = Math.max(0, btnEl.getBoundingClientRect().left - anchor.getBoundingClientRect().left);
+      menu.style.setProperty("--pop-left", `${leftOffset}px`);
+    }
     syncFilterButtonStates();
   }
 
   function closeDomainSuggestions() {
     filterState.activeKey = null;
-    const menu = document.getElementById("domainSuggestPopover");
-    if (menu) {
-      menu.classList.remove("open");
-    }
+    byId("domainSuggestPopover").classList.remove("open");
     syncFilterButtonStates();
   }
 
   let typeSearchTimer = null;
-
   function onDomainInputType() {
-    filterState.activeKey = null;
     closeDomainSuggestions();
     renderInlineDomainChipsAndSummary();
     clearTimeout(typeSearchTimer);
     typeSearchTimer = setTimeout(() => {
-      const typed = document.getElementById("domainSearchInput").value.trim();
-      const nextQ = compiledQueryFromActiveTokens(typed);
-      applyDomainQueryLive(nextQ, false, true);
+      const typed = byId("domainSearchInput").value.trim();
+      applyDomainQueryLive(compiledQueryFromActiveTokens(typed), false, true);
     }, 180);
   }
 
-  function onDomainInputKeydown(e) {
-    const inp = document.getElementById("domainSearchInput");
-    if (e.key === "Backspace" && !inp.value && (app.parsedDomainTokens || []).length > 0) {
-      e.preventDefault();
-      removeDomainChipAtIndex(app.parsedDomainTokens.length - 1);
-    }
-  }
-
-  function isExprAlreadySelected(expr, label) {
-    const lowerE = String(expr || "").toLowerCase();
-    const lowerL = String(label || "").toLowerCase();
-    return (app.parsedDomainTokens || []).some(
-      t =>
-        String(t.canonicalExpr || "").toLowerCase() === lowerE ||
-        String(t.label || "").toLowerCase() === lowerL
-    );
-  }
-
   function renderDomainSuggestions() {
-    const box = document.getElementById("domainSuggestPopover");
-    if (!filterState.activeKey) {
-      box.replaceChildren();
-      return;
-    }
-    const group = getFilterGroups().find(g => g.key === filterState.activeKey);
+    const box = byId("domainSuggestPopover");
+    const group = filterState.activeKey ? getFilterGroups().find(g => g.key === filterState.activeKey) : null;
     if (!group) {
       box.replaceChildren();
       return;
     }
-
-    const available = group.values.filter(v => !isExprAlreadySelected(v.expr, v.label));
+    const selectedSet = new Set(
+      (app.parsedDomainTokens || []).flatMap(t => [String(t.canonicalExpr || "").toLowerCase(), String(t.label || "").toLowerCase()])
+    );
+    const available = group.values.filter(v => !selectedSet.has(v.expr.toLowerCase()) && !selectedSet.has(v.label.toLowerCase()));
     const optionsList = available.length > 0
-      ? available.map(v =>
-          domEl(
-            "button",
-            {
-              type: "button",
-              className: "filter-option-btn",
-              dataset: { action: "add-domain-value", expr: v.expr, label: v.label }
-            },
-            v.label
-          )
-        )
+      ? available.map(v => domEl("button", { type: "button", className: "filter-option-btn", dataset: { action: "add-domain-value", expr: v.expr, label: v.label } }, v.label))
       : [domEl("span", { className: "map-s32" }, "All options selected.")];
 
     box.replaceChildren(
@@ -274,69 +160,54 @@
 
   async function applyDomainQueryLive(nextQ, keepSuggestionsOpen, preserveInputText) {
     const cleanQ = String(nextQ || "").trim();
-    const base = activeDomainBasePath();
-    const targetUrl = buildCleanFilterUrl(base, cleanQ ? { q: cleanQ } : {}, "");
-
+    const targetUrl = buildCleanFilterUrl(activeDomainBasePath(), cleanQ ? { q: cleanQ } : {}, "");
     try {
       const resp = await fetch(targetUrl, { headers: { Accept: "application/json" } });
       if (!resp.ok) {
         throw new Error(`Filter request failed (${resp.status})`);
       }
       const data = await resp.json();
-      if (data && data.ok) {
-        app.domainQuery = data.domainQuery || "";
-        app.parsedDomainTokens = Array.isArray(data.parsedDomainTokens) ? data.parsedDomainTokens : [];
-        app.filteredVenues = Array.isArray(data.filteredVenues) ? data.filteredVenues : app.filteredVenues;
-        app.filteredProviders = Array.isArray(data.filteredProviders) ? data.filteredProviders : app.filteredProviders;
+      if (!data || !data.ok) {
+        return;
+      }
+      app.domainQuery = data.domainQuery || "";
+      app.parsedDomainTokens = Array.isArray(data.parsedDomainTokens) ? data.parsedDomainTokens : [];
+      app.filteredVenues = Array.isArray(data.filteredVenues) ? data.filteredVenues : app.filteredVenues;
+      app.filteredProviders = Array.isArray(data.filteredProviders) ? data.filteredProviders : app.filteredProviders;
 
-        if (!preserveInputText && Array.isArray(data.parsedDomainTokens)) {
-          const inp = document.getElementById("domainSearchInput");
-          if (inp && cleanQ === "") {
-            inp.value = "";
-          }
+      if (!preserveInputText && cleanQ === "") {
+        byId("domainSearchInput").value = "";
+      }
+      if (window.history && window.history.pushState) {
+        window.history.pushState(null, "", targetUrl);
+      }
+
+      if (!mapView.listOpen && app.filteredVenues.length > 0 && app.filteredVenues.length < app.venues.length) {
+        const firstHit = app.filteredVenues.find(hasCoords);
+        if (firstHit) {
+          mapView.centerLat = Number(firstHit.lat);
+          mapView.centerLon = Number(firstHit.lon);
+          mapView.zoom = Math.max(mapView.zoom, 11);
         }
+      } else if (!cleanQ && !mapView.listOpen) {
+        mapView.centerLat = 34.0550;
+        mapView.centerLon = 35.6100;
+        mapView.zoom = 10;
+      }
 
-        if (window.history && window.history.pushState) {
-          window.history.pushState(null, "", targetUrl);
-        }
+      renderInlineDomainChipsAndSummary();
+      renderMapViewport();
+      renderPullUpListCards();
+      renderVenueRightTab();
+      autoLoadAvailableVenues();
 
-        if (!mapView.listOpen && app.filteredVenues.length > 0 && app.filteredVenues.length < app.venues.length) {
-          const firstHit = app.filteredVenues.find(hasCoords);
-          if (firstHit) {
-            mapView.centerLat = Number(firstHit.lat);
-            mapView.centerLon = Number(firstHit.lon);
-            mapView.zoom = Math.max(mapView.zoom, 11);
-          }
-        } else if (!cleanQ && !mapView.listOpen) {
-          mapView.centerLat = 34.0550;
-          mapView.centerLon = 35.6100;
-          mapView.zoom = 10;
-        }
-
-        renderInlineDomainChipsAndSummary();
-        renderMapViewport();
-        renderPullUpListCards();
-        renderVenueRightTab();
-        autoLoadAvailableVenues();
-
-        if (keepSuggestionsOpen && filterState.activeKey) {
-          renderDomainSuggestions();
-          document.getElementById("domainSuggestPopover").classList.add("open");
-        }
+      if (keepSuggestionsOpen && filterState.activeKey) {
+        renderDomainSuggestions();
+        byId("domainSuggestPopover").classList.add("open");
       }
     } catch (_err) {
       toast("Could not refresh venue filters. Please check your connection.");
     }
-  }
-
-  async function addValueToDomainAndSuggestAgain(expr) {
-    const inp = document.getElementById("domainSearchInput");
-    if (inp) {
-      inp.value = "";
-    }
-    closeDomainSuggestions();
-    const nextQ = compiledQueryFromActiveTokens(expr);
-    await applyDomainQueryLive(nextQ, false, false);
   }
 
   async function removeDomainChipAtIndex(idx) {
@@ -344,8 +215,7 @@
     if (idx < 0 || idx >= tokens.length) {
       return;
     }
-    const inp = document.getElementById("domainSearchInput");
-    const extra = inp ? inp.value.trim() : "";
+    const extra = byId("domainSearchInput").value.trim();
     const remaining = tokens.filter((_, i) => i !== idx).map(t => t.canonicalExpr || t.label);
     if (extra) {
       remaining.push(extra);
@@ -355,36 +225,16 @@
 
   async function clearAllDomainRules() {
     clearTimeout(typeSearchTimer);
-    const inp = document.getElementById("domainSearchInput");
-    if (inp) {
-      inp.value = "";
-    }
+    byId("domainSearchInput").value = "";
     closeDomainSuggestions();
     await applyDomainQueryLive("", false, false);
-  }
-
-  async function submitDomainSearch(e) {
-    if (e && e.preventDefault) {
-      e.preventDefault();
-    }
-    clearTimeout(typeSearchTimer);
-    const inp = document.getElementById("domainSearchInput");
-    const typed = inp ? inp.value.trim() : "";
-    closeDomainSuggestions();
-    const nextQ = compiledQueryFromActiveTokens(typed);
-    await applyDomainQueryLive(nextQ, false, Boolean(typed));
-  }
-
-  async function switchListDirectoryMode(newMode) {
-    mapView.dirMode = newMode === "vendors" ? "vendors" : "venues";
-    closeDomainSuggestions();
-    await applyDomainQueryLive(app.domainQuery, false, true);
   }
 
   // =========================================================================
   // 2. SLIPPY TILE MAP
   // =========================================================================
   const tileDomCache = new Map();
+  const clampZoom = z => Math.max(8, Math.min(17, Math.round(z)));
 
   function projectWebMercator(lat, lon, zoom) {
     const worldSize = 256 * Math.pow(2, zoom);
@@ -403,30 +253,18 @@
     return { lat, lon };
   }
 
-  function clampLebanonBounds(lat, lon) {
-    return {
-      lat: Math.max(32.85, Math.min(35.05, lat)),
-      lon: Math.max(34.55, Math.min(37.05, lon))
-    };
-  }
-
-  function buildTileUrl(mapType, z, tx, ty) {
-    const maxTile = Math.pow(2, z);
-    const wrappedX = ((tx % maxTile) + maxTile) % maxTile;
-    if (mapType === "k") {
-      return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${ty}/${wrappedX}`;
-    }
-    return `https://tile.openstreetmap.org/${z}/${wrappedX}/${ty}.png`;
-  }
+  const clampLebanonBounds = (lat, lon) => ({
+    lat: Math.max(32.85, Math.min(35.05, lat)),
+    lon: Math.max(34.55, Math.min(37.05, lon))
+  });
 
   function renderSlippyTiles() {
-    const layer = document.getElementById("slippyTilesLayer");
+    const layer = byId("slippyTilesLayer");
     const stage = document.querySelector(".fullmap-stage");
     const w = stage.clientWidth || window.innerWidth || 1280;
     const h = stage.clientHeight || 700;
-    const z = Math.max(8, Math.min(17, Math.round(mapView.zoom)));
+    const z = clampZoom(mapView.zoom);
     const maxTile = Math.pow(2, z);
-
     const centerPx = projectWebMercator(mapView.centerLat, mapView.centerLon, z);
     const topLeftX = centerPx.x - w / 2;
     const topLeftY = centerPx.y - h / 2;
@@ -435,7 +273,6 @@
     const maxTx = Math.floor((topLeftX + w) / 256) + 1;
     const minTy = Math.max(0, Math.floor(topLeftY / 256) - 1);
     const maxTy = Math.min(maxTile - 1, Math.floor((topLeftY + h) / 256) + 1);
-
     const neededKeys = new Set();
 
     for (let ty = minTy; ty <= maxTy; ty += 1) {
@@ -444,32 +281,31 @@
         neededKeys.add(key);
         let img = tileDomCache.get(key);
         if (!img) {
-          img = document.createElement("img");
-          img.className = "slippy-tile";
-          img.alt = "";
-          img.width = 256;
-          img.height = 256;
-          img.decoding = "async";
-          img.draggable = false;
-          img.referrerPolicy = "strict-origin-when-cross-origin";
-          const primarySrc = buildTileUrl(mapView.mapType, z, tx, ty);
           const wrappedX = ((tx % maxTile) + maxTile) % maxTile;
+          const arcgisImagery = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${ty}/${wrappedX}`;
+          img = domEl("img", {
+            className: "slippy-tile",
+            alt: "",
+            width: "256",
+            height: "256",
+            decoding: "async",
+            draggable: "false",
+            referrerpolicy: "strict-origin-when-cross-origin",
+            src: mapView.mapType === "k" ? arcgisImagery : `https://tile.openstreetmap.org/${z}/${wrappedX}/${ty}.png`
+          });
           img.addEventListener("error", () => {
             if (!img.dataset.fallback) {
               img.dataset.fallback = "1";
               img.src = mapView.mapType === "k"
-                ? `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${ty}/${wrappedX}`
+                ? arcgisImagery
                 : `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${z}/${ty}/${wrappedX}`;
             }
           });
-          img.src = primarySrc;
           layer.appendChild(img);
           tileDomCache.set(key, img);
         }
-        const screenX = Math.round(tx * 256 - topLeftX);
-        const screenY = Math.round(ty * 256 - topLeftY);
-        img.style.setProperty("--tx", `${screenX}px`);
-        img.style.setProperty("--ty", `${screenY}px`);
+        img.style.setProperty("--tx", `${Math.round(tx * 256 - topLeftX)}px`);
+        img.style.setProperty("--ty", `${Math.round(ty * 256 - topLeftY)}px`);
       }
     }
 
@@ -481,9 +317,31 @@
     }
   }
 
+  function zoomAroundPoint(clientX, clientY, newZ, anchorAtCursor) {
+    const oldZ = clampZoom(mapView.zoom);
+    const clampedZ = clampZoom(newZ);
+    if (clampedZ === oldZ) {
+      return;
+    }
+    const rect = document.querySelector(".fullmap-stage").getBoundingClientRect();
+    const offsetX = clientX - rect.left - rect.width / 2;
+    const offsetY = clientY - rect.top - rect.height / 2;
+    const oldCenterPx = projectWebMercator(mapView.centerLat, mapView.centerLon, oldZ);
+    const targetGeo = unprojectWebMercator(oldCenterPx.x + offsetX, oldCenterPx.y + offsetY, oldZ);
+    let nextGeo = targetGeo;
+    if (anchorAtCursor) {
+      const newCursorPx = projectWebMercator(targetGeo.lat, targetGeo.lon, clampedZ);
+      nextGeo = unprojectWebMercator(newCursorPx.x - offsetX, newCursorPx.y - offsetY, clampedZ);
+    }
+    const clamped = clampLebanonBounds(nextGeo.lat, nextGeo.lon);
+    mapView.zoom = clampedZ;
+    mapView.centerLat = clamped.lat;
+    mapView.centerLon = clamped.lon;
+    renderMapViewport();
+  }
+
   function initSlippyMapInteractions() {
-    const surf = document.getElementById("slippyInteractSurface");
-    const stage = document.querySelector(".fullmap-stage");
+    const surf = byId("slippyInteractSurface");
     let dragState = null;
     let wheelCooldown = 0;
 
@@ -491,7 +349,7 @@
       if (e.button !== 0 && e.pointerType === "mouse") {
         return;
       }
-      const z = Math.max(8, Math.min(17, Math.round(mapView.zoom)));
+      const z = clampZoom(mapView.zoom);
       surf.setPointerCapture(e.pointerId);
       surf.classList.add("dragging");
       dragState = {
@@ -513,11 +371,7 @@
       if (Math.hypot(dx, dy) > 4) {
         dragState.moved = true;
       }
-      const rawGeo = unprojectWebMercator(
-        dragState.startCenterPx.x - dx,
-        dragState.startCenterPx.y - dy,
-        dragState.z
-      );
+      const rawGeo = unprojectWebMercator(dragState.startCenterPx.x - dx, dragState.startCenterPx.y - dy, dragState.z);
       const clamped = clampLebanonBounds(rawGeo.lat, rawGeo.lon);
       mapView.centerLat = clamped.lat;
       mapView.centerLon = clamped.lon;
@@ -540,10 +394,10 @@
     surf.addEventListener("pointercancel", endDrag);
 
     surf.addEventListener("wheel", e => {
+      e.preventDefault();
       if (!e.ctrlKey && !e.metaKey) {
-        e.preventDefault();
         const step = e.deltaMode === 1 ? 16 : 1;
-        const z = Math.max(8, Math.min(17, Math.round(mapView.zoom)));
+        const z = clampZoom(mapView.zoom);
         const centerPx = projectWebMercator(mapView.centerLat, mapView.centerLon, z);
         const moved = unprojectWebMercator(centerPx.x + e.deltaX * step, centerPx.y + e.deltaY * step, z);
         const clamped = clampLebanonBounds(moved.lat, moved.lon);
@@ -552,71 +406,17 @@
         renderMapViewport();
         return;
       }
-      e.preventDefault();
       const now = performance.now();
       if (now - wheelCooldown < 90) {
         return;
       }
       wheelCooldown = now;
-
-      const oldZ = Math.max(8, Math.min(17, Math.round(mapView.zoom)));
-      const dir = e.deltaY < 0 ? 1 : -1;
-      const newZ = Math.max(8, Math.min(17, oldZ + dir));
-      if (newZ === oldZ) {
-        return;
-      }
-
-      const rect = stage.getBoundingClientRect();
-      const offsetX = e.clientX - rect.left - rect.width / 2;
-      const offsetY = e.clientY - rect.top - rect.height / 2;
-
-      const oldCenterPx = projectWebMercator(mapView.centerLat, mapView.centerLon, oldZ);
-      const cursorGeo = unprojectWebMercator(oldCenterPx.x + offsetX, oldCenterPx.y + offsetY, oldZ);
-      const newCursorPx = projectWebMercator(cursorGeo.lat, cursorGeo.lon, newZ);
-      const nextCenter = unprojectWebMercator(newCursorPx.x - offsetX, newCursorPx.y - offsetY, newZ);
-      const clamped = clampLebanonBounds(nextCenter.lat, nextCenter.lon);
-
-      mapView.zoom = newZ;
-      mapView.centerLat = clamped.lat;
-      mapView.centerLon = clamped.lon;
-      renderMapViewport();
+      zoomAroundPoint(e.clientX, e.clientY, clampZoom(mapView.zoom) + (e.deltaY < 0 ? 1 : -1), true);
     }, { passive: false });
 
     surf.addEventListener("dblclick", e => {
-      const oldZ = Math.max(8, Math.min(17, Math.round(mapView.zoom)));
-      const newZ = Math.min(17, oldZ + 1);
-      if (newZ === oldZ) {
-        return;
-      }
-      const rect = stage.getBoundingClientRect();
-      const offsetX = e.clientX - rect.left - rect.width / 2;
-      const offsetY = e.clientY - rect.top - rect.height / 2;
-      const oldCenterPx = projectWebMercator(mapView.centerLat, mapView.centerLon, oldZ);
-      const clickedGeo = unprojectWebMercator(oldCenterPx.x + offsetX, oldCenterPx.y + offsetY, oldZ);
-      const clamped = clampLebanonBounds(clickedGeo.lat, clickedGeo.lon);
-      mapView.zoom = newZ;
-      mapView.centerLat = clamped.lat;
-      mapView.centerLon = clamped.lon;
-      renderMapViewport();
+      zoomAroundPoint(e.clientX, e.clientY, clampZoom(mapView.zoom) + 1, false);
     });
-  }
-
-  function stepMapZoom(delta) {
-    mapView.zoom = Math.max(8, Math.min(17, Math.round(mapView.zoom) + delta));
-    renderMapViewport();
-  }
-
-  function resetLebanonOverview() {
-    mapView.centerLat = 34.0550;
-    mapView.centerLon = 35.6100;
-    mapView.zoom = 10;
-    renderMapViewport();
-  }
-
-  function toggleMapType() {
-    mapView.mapType = mapView.mapType === "m" ? "k" : "m";
-    document.getElementById("gmapTypeBtn").textContent = mapView.mapType === "m" ? "Satellite" : "Roadmap";
-    renderMapViewport();
   }
 
   function renderMapViewport() {
@@ -628,74 +428,55 @@
   // 3. PINS, RIGHT RELATED-INFO TAB & PULL-UP LIST
   // =========================================================================
   function syncMapFilteredVenuesFromCatalog() {
-    const byId = new Map(app.venues.map(v => [v.id, v]));
-    app.filteredVenues = (app.filteredVenues || []).map(fv => byId.get(fv.id) || fv);
+    const byVenueId = new Map(app.venues.map(v => [v.id, v]));
+    app.filteredVenues = (app.filteredVenues || []).map(fv => byVenueId.get(fv.id) || fv);
   }
 
   function getFilteredLiveVenues() {
-    const catalogNames = new Set((app.venues || []).map(v => String(v.name || "").trim().toLowerCase()));
     const tokens = app.parsedDomainTokens || [];
-    const inp = document.getElementById("domainSearchInput");
-    const typedText = inp ? inp.value.trim().toLowerCase() : "";
-
-    const hasCatalogOnlyRule = tokens.some(t =>
-      ["Traiteur", "Photographer", "Zaffe", "Capacity", "Max Price", "Open Date", "Setting"].includes(t.kind)
-    );
-    if (hasCatalogOnlyRule) {
+    if (tokens.some(t => ["Traiteur", "Photographer", "Zaffe", "Capacity", "Max Price", "Open Date", "Setting"].includes(t.kind))) {
       return [];
     }
-
+    const catalogNames = new Set((app.venues || []).map(v => String(v.name || "").trim().toLowerCase()));
+    const inp = byId("domainSearchInput");
+    const typedText = inp ? inp.value.trim().toLowerCase() : "";
     const regTokens = tokens.filter(t => t.kind === "Region").map(t => t.label.toLowerCase());
     const kwTokens = tokens.filter(t => t.kind === "Keyword").map(t => t.label.toLowerCase());
 
     return (mapView.livePlaces || [])
       .filter(p => p && p.name && !catalogNames.has(String(p.name).trim().toLowerCase()))
-      .map((p, idx) => {
-        const slug = safeId(String(p.name || "").toLowerCase()).slice(0, 22) || String(idx);
-        return {
-          id: `gp_${slug}_${idx}`,
-          name: p.name,
-          region: p.city || "Lebanon",
-          addressQuery: p.formatted || p.name,
-          setting: "Lebanese Wedding Venue",
-          cap: "Not listed",
-          usd: 0,
-          nextOpen: "Not on 3a2belkon yet",
-          lat: p.lat,
-          lon: p.lon,
-          sketch: "/static/assets/hero_lebanese_estate.webp",
-          providers: [],
-          booked: [],
-          isPrivateCustom: false,
-          isLivePlace: true
-        };
-      })
+      .map((p, idx) => ({
+        id: `gp_${safeId(String(p.name || "").toLowerCase()).slice(0, 22) || idx}_${idx}`,
+        name: p.name,
+        region: p.city || "Lebanon",
+        addressQuery: p.formatted || p.name,
+        setting: "Lebanese Wedding Venue",
+        cap: "Not listed",
+        usd: 0,
+        nextOpen: "Not on 3a2belkon yet",
+        lat: p.lat,
+        lon: p.lon,
+        sketch: "/static/assets/hero_lebanese_estate.webp",
+        providers: [],
+        booked: [],
+        isPrivateCustom: false,
+        isLivePlace: true
+      }))
       .filter(item => {
         const hay = `${item.name} ${item.region} ${item.addressQuery}`.toLowerCase();
-        if (regTokens.length && !regTokens.some(r => hay.includes(r))) {
-          return false;
-        }
-        if (kwTokens.length && !kwTokens.every(k => hay.includes(k))) {
-          return false;
-        }
-        if (typedText && !hay.includes(typedText)) {
-          return false;
-        }
-        return true;
+        return (
+          (!regTokens.length || regTokens.some(r => hay.includes(r))) &&
+          (!kwTokens.length || kwTokens.every(k => hay.includes(k))) &&
+          (!typedText || hay.includes(typedText))
+        );
       });
   }
 
   function getAvailablePublicAndLiveVenues() {
-    const inp = document.getElementById("domainSearchInput");
+    const inp = byId("domainSearchInput");
     const typedText = inp ? inp.value.trim().toLowerCase() : "";
     const publicList = (app.filteredVenues || [])
-      .filter(v => {
-        if (!typedText) {
-          return true;
-        }
-        const hay = `${v.name || ""} ${v.region || ""} ${v.setting || ""} ${v.addressQuery || ""}`.toLowerCase();
-        return hay.includes(typedText);
-      })
+      .filter(v => !typedText || `${v.name || ""} ${v.region || ""} ${v.setting || ""} ${v.addressQuery || ""}`.toLowerCase().includes(typedText))
       .map(v => ({ ...v, isPrivateCustom: false, isLivePlace: false }));
     return [...publicList, ...getFilteredLiveVenues()];
   }
@@ -706,11 +487,8 @@
     if (!w) {
       return baseList;
     }
-
-    const inp = document.getElementById("domainSearchInput");
-    const typedText = inp ? inp.value.trim().toLowerCase() : "";
-    const q = (app.domainQuery || typedText || "").toLowerCase();
-
+    const inp = byId("domainSearchInput");
+    const q = (app.domainQuery || (inp ? inp.value.trim() : "") || "").toLowerCase();
     const customPins = (w.customVenues || [])
       .filter(cv => !q || cv.name.toLowerCase().includes(q) || cv.town.toLowerCase().includes(q))
       .map(cv => ({
@@ -735,8 +513,7 @@
   }
 
   function selectVenueAndOpenRightTab(id, shouldZoom) {
-    const pts = getMapPointsForRole();
-    const target = pts.find(v => v.id === id);
+    const target = getMapPointsForRole().find(v => v.id === id);
     if (!target) {
       return;
     }
@@ -748,61 +525,46 @@
     if (shouldZoom && hasCoords(target)) {
       mapView.zoom = 13;
     }
-    centerPinBesidePanel(target);
+    if (hasCoords(target)) {
+      const stage = document.querySelector(".fullmap-stage");
+      const panelWidth = stage.clientWidth >= 700 ? byId("venueRightTab").offsetWidth : 0;
+      const z = clampZoom(mapView.zoom);
+      const pin = projectWebMercator(Number(target.lat), Number(target.lon), z);
+      const center = unprojectWebMercator(pin.x + panelWidth / 2, pin.y, z);
+      const clamped = clampLebanonBounds(center.lat, center.lon);
+      mapView.centerLat = clamped.lat;
+      mapView.centerLon = clamped.lon;
+    }
     renderMapViewport();
     renderVenueRightTab();
-  }
-
-  function centerPinBesidePanel(venue) {
-    if (!hasCoords(venue)) {
-      return;
-    }
-    const stage = document.querySelector(".fullmap-stage");
-    const panel = document.getElementById("venueRightTab");
-    const panelWidth = stage.clientWidth >= 700 ? panel.offsetWidth : 0;
-    const z = Math.max(8, Math.min(17, Math.round(mapView.zoom)));
-    const pin = projectWebMercator(Number(venue.lat), Number(venue.lon), z);
-    const center = unprojectWebMercator(pin.x + panelWidth / 2, pin.y, z);
-    const clamped = clampLebanonBounds(center.lat, center.lon);
-    mapView.centerLat = clamped.lat;
-    mapView.centerLon = clamped.lon;
   }
 
   function closeVenueRightTab() {
     mapView.selectedVenueId = null;
     mapView.pickedIso = null;
-    document.getElementById("venueRightTab").classList.remove("open");
+    byId("venueRightTab").classList.remove("open");
     renderMapPins();
   }
 
-  function createPinSvg(fillCol) {
-    return svgEl(
+  const createPinSvg = fillCol =>
+    svgEl(
       "svg",
       { width: "26", height: "34", viewBox: "0 0 28 36", "aria-hidden": "true" },
-      svgEl("path", {
-        d: "M14 1C6.8 1 1 6.8 1 14C1 23.6 14 35 14 35C14 35 27 23.6 27 14C27 6.8 21.2 1 14 1Z",
-        fill: fillCol,
-        stroke: "#FFFFFF",
-        "stroke-width": "2"
-      }),
+      svgEl("path", { d: "M14 1C6.8 1 1 6.8 1 14C1 23.6 14 35 14 35C14 35 27 23.6 27 14C27 6.8 21.2 1 14 1Z", fill: fillCol, stroke: "#FFFFFF", "stroke-width": "2" }),
       svgEl("circle", { cx: "14", cy: "13.5", r: "4.8", fill: "#FFFFFF" })
     );
-  }
 
   function renderMapPins() {
-    const list = getMapPointsForRole();
-    const plottedList = list.filter(hasCoords);
+    const plottedList = getMapPointsForRole().filter(hasCoords).toSorted((a, b) => b.lat - a.lat);
     const stage = document.querySelector(".fullmap-stage");
     const w = stage.clientWidth || window.innerWidth || 1280;
     const h = stage.clientHeight || 700;
-    const z = Math.max(8, Math.min(17, Math.round(mapView.zoom)));
-
+    const z = clampZoom(mapView.zoom);
     const centerPx = projectWebMercator(mapView.centerLat, mapView.centerLon, z);
     const placedPins = [];
-    const sortedPlotted = [...plottedList].sort((a, b) => b.lat - a.lat);
-
     const pinNodes = [];
-    for (const v of sortedPlotted) {
+
+    for (const v of plottedList) {
       const pt = projectWebMercator(v.lat, v.lon, z);
       const rawX = w / 2 + (pt.x - centerPx.x);
       const rawY = h / 2 + (pt.y - centerPx.y);
@@ -821,20 +583,7 @@
       placedPins.push({ x: rawX, y: rawY, shiftX: labelShiftX });
 
       const isSel = mapView.selectedVenueId === v.id;
-      const fillCol = isSel
-        ? "#8A4A52"
-        : (v.isPrivateCustom ? "#D9A84E" : (v.isLivePlace ? "#86AE84" : "#D17F8C"));
-      const nameAbovePin = v.isPrivateCustom ? `Private: ${v.name}` : v.name;
-
-      const labelNode = domEl(
-        "span",
-        {
-          className: labelShiftX ? "gmap-marker-label gmap-marker-label--shifted" : "gmap-marker-label",
-          cssVars: labelShiftX ? { "--shift-x": `${labelShiftX}px` } : null
-        },
-        nameAbovePin
-      );
-
+      const fillCol = isSel ? "#8A4A52" : (v.isPrivateCustom ? "#D9A84E" : (v.isLivePlace ? "#86AE84" : "#D17F8C"));
       pinNodes.push(
         domEl(
           "button",
@@ -845,43 +594,43 @@
             dataset: { action: "click-pin", id: safeId(v.id) },
             "aria-label": `Inspect ${v.name}`
           },
-          labelNode,
+          domEl(
+            "span",
+            {
+              className: labelShiftX ? "gmap-marker-label gmap-marker-label--shifted" : "gmap-marker-label",
+              cssVars: labelShiftX ? { "--shift-x": `${labelShiftX}px` } : null
+            },
+            v.isPrivateCustom ? `Private: ${v.name}` : v.name
+          ),
           createPinSvg(fillCol)
         )
       );
     }
 
-    document.getElementById("gmapPinsLayer").replaceChildren(...pinNodes);
-
-    const pubCount = getAvailablePublicAndLiveVenues().length;
-    const pullBtn = document.getElementById("pullUpBottomBtn");
+    byId("gmapPinsLayer").replaceChildren(...pinNodes);
+    const pullBtn = byId("pullUpBottomBtn");
     pullBtn.hidden = mapView.listOpen;
-    pullBtn.textContent = `View Venues in List (${pubCount})`;
+    pullBtn.textContent = `View Venues in List (${getAvailablePublicAndLiveVenues().length})`;
     pullBtn.setAttribute("aria-expanded", String(mapView.listOpen));
   }
 
   function renderVenueRightTab() {
-    const tabEl = document.getElementById("venueRightTab");
-    if (!mapView.selectedVenueId || mapView.listOpen) {
-      tabEl.classList.remove("open");
-      return;
-    }
-    const list = getMapPointsForRole();
-    const v = list.find(x => x.id === mapView.selectedVenueId);
+    const tabEl = byId("venueRightTab");
+    const v = !mapView.selectedVenueId || mapView.listOpen
+      ? null
+      : getMapPointsForRole().find(x => x.id === mapView.selectedVenueId);
     if (!v) {
       tabEl.classList.remove("open");
       return;
     }
 
     tabEl.classList.add("open");
-    document.getElementById("rtRegionSetting").textContent = `${v.region} · ${v.setting}`;
-    document.getElementById("rtVenueName").textContent = v.name;
+    byId("rtRegionSetting").textContent = `${v.region} · ${v.setting}`;
+    byId("rtVenueName").textContent = v.name;
 
     const w = currentWedding();
     const vid = safeId(v.id);
-    const saved = w && !v.isPrivateCustom && !v.isLivePlace ? (w.savedVenues || []).includes(v.id) : false;
-    const saveLabel = saved ? "Saved in Shortlist" : "Save to Shortlist";
-
+    const saved = Boolean(w && !v.isPrivateCustom && !v.isLivePlace && (w.savedVenues || []).includes(v.id));
     const sections = [];
 
     if (v.sketch) {
@@ -889,24 +638,13 @@
         domEl(
           "figure",
           { className: "right-tab-sketch" },
-          domEl("img", {
-            src: v.sketch,
-            alt: `${v.name} architectural illustration`,
-            width: "640",
-            height: "400",
-            className: "ink-sketch"
-          })
+          domEl("img", { src: v.sketch, alt: `${v.name} architectural illustration`, width: "640", height: "400", className: "ink-sketch" })
         )
       );
     }
 
-    const priceText = v.isPrivateCustom
-      ? "Custom Venue (Added by You)"
-      : (v.isLivePlace ? "Found Online" : `From ${formatMoney(v.usd)}`);
-
-    const actionNodes = [
-      domEl("button", { type: "button", className: "map-s58 btn-cedar", dataset: { action: "zoom-selected", id: vid } }, "Zoom In")
-    ];
+    const priceText = v.isPrivateCustom ? "Custom Venue (Added by You)" : (v.isLivePlace ? "Found Online" : `From ${formatMoney(v.usd)}`);
+    const actionNodes = [domEl("button", { type: "button", className: "map-s58 btn-cedar", dataset: { action: "zoom-selected", id: vid } }, "Zoom In")];
     if (v.isPrivateCustom) {
       actionNodes.push(
         domEl("span", { className: "map-s49 pill pill-amber" }, "Custom property added by you · No platform messaging"),
@@ -914,36 +652,12 @@
       );
     } else if (v.isLivePlace) {
       actionNodes.push(
-        domEl(
-          "button",
-          {
-            type: "button",
-            className: "map-s51 btn-cedar",
-            dataset: { action: "open-provider-chat", id: vid, name: v.name, city: v.region }
-          },
-          "Message Venue"
-        )
+        domEl("button", { type: "button", className: "map-s51 btn-cedar", dataset: { action: "open-provider-chat", id: vid, name: v.name, city: v.region } }, "Message Venue")
       );
     } else {
       actionNodes.push(
-        domEl(
-          "button",
-          {
-            type: "button",
-            className: "map-s52 btn-ghost",
-            dataset: { action: "open-provider-chat", id: vid, name: v.name, city: v.region }
-          },
-          "Message Venue"
-        ),
-        domEl(
-          "button",
-          {
-            type: "button",
-            className: "map-s51 btn-ghost",
-            dataset: { action: "toggle-save", id: vid }
-          },
-          saveLabel
-        )
+        domEl("button", { type: "button", className: "map-s52 btn-ghost", dataset: { action: "open-provider-chat", id: vid, name: v.name, city: v.region } }, "Message Venue"),
+        domEl("button", { type: "button", className: "map-s51 btn-ghost", dataset: { action: "toggle-save", id: vid } }, saved ? "Saved in Shortlist" : "Save to Shortlist")
       );
     }
 
@@ -951,20 +665,11 @@
       domEl(
         "section",
         { className: "right-tab-box", "aria-label": "Estate summary" },
-        domEl(
-          "div",
-          { className: "map-s53" },
-          domEl("strong", { className: "map-s54" }, priceText),
-          domEl("span", { className: "pill pill-green" }, v.nextOpen || "Available")
-        ),
+        domEl("div", { className: "map-s53" }, domEl("strong", { className: "map-s54" }, priceText), domEl("span", { className: "pill pill-green" }, v.nextOpen || "Available")),
         domEl("p", { className: "map-s55" }, domEl("strong", null, "Capacity: "), v.cap),
         domEl("p", { className: "map-s56" }, domEl("strong", null, "Location: "), v.addressQuery),
         v.isLivePlace
-          ? domEl(
-              "p",
-              { className: "map-online-note" },
-              "We found this place online. It isn't a 3a2belkon venue yet, so it has no availability calendar, vendor list or prices here."
-            )
+          ? domEl("p", { className: "map-online-note" }, "We found this place online. It isn't a 3a2belkon venue yet, so it has no availability calendar, vendor list or prices here.")
           : null,
         domEl("div", { className: "map-s57" }, ...actionNodes)
       )
@@ -972,57 +677,28 @@
 
     if (!v.isPrivateCustom && !v.isLivePlace) {
       const rosterLis = (v.providers || [])
-        .map(pid => getProvider(pid))
+        .map(getProvider)
         .filter(Boolean)
         .map(p =>
           domEl(
             "li",
             { className: "map-s35" },
-            domEl(
-              "div",
-              null,
-              domEl("strong", null, p.name),
-              domEl("div", { className: "map-s36" }, `${p.cat} · ${formatMoney(p.price)} ${p.unit}`)
-            ),
+            domEl("div", null, domEl("strong", null, p.name), domEl("div", { className: "map-s36" }, `${p.cat} · ${formatMoney(p.price)} ${p.unit}`)),
             domEl(
               "div",
               { className: "map-s37" },
-              domEl(
-                "button",
-                {
-                  type: "button",
-                  className: "map-s38 preset-tag",
-                  dataset: { action: "add-domain-value", expr: p.name, label: p.name },
-                  title: "Add this vendor as a filter"
-                },
-                "+ Filter"
-              ),
-              domEl(
-                "button",
-                {
-                  type: "button",
-                  className: "map-s39 preset-tag",
-                  dataset: { action: "open-provider-chat", id: safeId(p.id) }
-                },
-                "Message"
-              )
+              domEl("button", { type: "button", className: "map-s38 preset-tag", dataset: { action: "add-domain-value", expr: p.name, label: p.name }, title: "Add this vendor as a filter" }, "+ Filter"),
+              domEl("button", { type: "button", className: "map-s39 preset-tag", dataset: { action: "open-provider-chat", id: safeId(p.id) } }, "Message")
             )
           )
         );
 
       sections.push(
-        domEl(
-          "section",
-          { className: "right-tab-box", "aria-label": "Contracted vendors" },
-          domEl("h3", { className: "map-s40" }, "Contracted Vendors (Liste Agréée)"),
-          domEl("ul", null, ...rosterLis)
-        )
+        domEl("section", { className: "right-tab-box", "aria-label": "Contracted vendors" }, domEl("h3", { className: "map-s40" }, "Contracted Vendors (Liste Agréée)"), domEl("ul", null, ...rosterLis))
       );
 
       const m = months[mapView.calMonthIdx];
-      const cellNodes = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map(d =>
-        domEl("div", { className: "cal-dow" }, d)
-      );
+      const cellNodes = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map(d => domEl("div", { className: "cal-dow" }, d));
       for (let i = 0; i < m.pad; i += 1) {
         cellNodes.push(domEl("div", { className: "cal-cell blank", "aria-hidden": "true" }));
       }
@@ -1031,15 +707,10 @@
         if ((v.booked || []).includes(iso)) {
           cellNodes.push(domEl("div", { className: "cal-cell booked", title: "Booked" }, String(d)));
         } else {
-          const picked = mapView.pickedIso === iso ? "picked" : "";
           cellNodes.push(
             domEl(
               "button",
-              {
-                type: "button",
-                className: `cal-cell open ${picked}`.trim(),
-                dataset: { action: "pick-cal-date", iso }
-              },
+              { type: "button", className: `cal-cell open ${mapView.pickedIso === iso ? "picked" : ""}`.trim(), dataset: { action: "pick-cal-date", iso } },
               String(d)
             )
           );
@@ -1067,17 +738,13 @@
             "div",
             { className: "map-s46" },
             domEl("span", { className: "map-s47" }, mapView.pickedIso ? `Selected: ${mapView.pickedIso}` : "Click an open white date"),
-            domEl(
-              "button",
-              { type: "button", className: "map-s48 btn-cedar", dataset: { action: "reserve-date", id: vid } },
-              "Reserve Selected Date"
-            )
+            domEl("button", { type: "button", className: "map-s48 btn-cedar", dataset: { action: "reserve-date", id: vid } }, "Reserve Selected Date")
           )
         )
       );
     }
 
-    document.getElementById("venueRightTabBody").replaceChildren(...sections);
+    byId("venueRightTabBody").replaceChildren(...sections);
   }
 
   function setPullUpListOpen(openState) {
@@ -1085,11 +752,11 @@
     if (!mapView.listOpen && mapView.dirMode === "vendors") {
       mapView.dirMode = "venues";
     }
-    document.getElementById("pullUpListSheet").classList.toggle("open", mapView.listOpen);
+    byId("pullUpListSheet").classList.toggle("open", mapView.listOpen);
     document.body.classList.toggle("list-open", mapView.listOpen);
     window.scrollTo(0, 0);
     if (mapView.listOpen) {
-      document.getElementById("venueRightTab").classList.remove("open");
+      byId("venueRightTab").classList.remove("open");
     }
     renderInlineDomainChipsAndSummary();
     renderMapViewport();
@@ -1104,14 +771,14 @@
 
   function renderPullUpListCards() {
     const isVenues = mapView.dirMode !== "vendors";
-    document.getElementById("sheetVenuesTabBtn").classList.toggle("is-active-sheet-tab", isVenues);
-    document.getElementById("sheetVendorsTabBtn").classList.toggle("is-active-sheet-tab", !isVenues);
+    byId("sheetVenuesTabBtn").classList.toggle("is-active-sheet-tab", isVenues);
+    byId("sheetVendorsTabBtn").classList.toggle("is-active-sheet-tab", !isVenues);
 
     const allVenuesList = getAvailablePublicAndLiveVenues();
-    document.getElementById("sheetVenueCount").textContent = String(allVenuesList.length);
-    document.getElementById("sheetVendorCount").textContent = String((app.filteredProviders || []).length);
+    byId("sheetVenueCount").textContent = String(allVenuesList.length);
+    byId("sheetVendorCount").textContent = String((app.filteredProviders || []).length);
 
-    const grid = document.getElementById("sheetCardsGrid");
+    const grid = byId("sheetCardsGrid");
     const w = currentWedding();
 
     if (isVenues) {
@@ -1130,21 +797,16 @@
       grid.replaceChildren(
         ...allVenuesList.map((v, idx) => {
           const vid = safeId(v.id);
-          const trs = (v.providers || []).map(getProvider).filter(p => p && p.cat === "traiteur").map(p => p.name).join(", ");
-          const phs = (v.providers || []).map(getProvider).filter(p => p && p.cat === "photographer").map(p => p.name).join(", ");
-          const zfs = (v.providers || []).map(getProvider).filter(p => p && p.cat === "zaffe").map(p => p.name).join(", ");
-          const saved = w && !v.isLivePlace ? (w.savedVenues || []).includes(v.id) : false;
-          const saveLabel = saved ? "Saved" : "Save";
-          const priceBadge = v.isLivePlace ? "Found Online" : `From ${formatMoney(v.usd)}`;
-
+          const namesForCat = cat => (v.providers || []).map(getProvider).filter(p => p && p.cat === cat).map(p => p.name).join(", ");
+          const saved = Boolean(w && !v.isLivePlace && (w.savedVenues || []).includes(v.id));
           const rosterNode = v.isLivePlace
             ? domEl("div", { className: "map-s61" }, v.addressQuery)
             : domEl(
                 "div",
                 { className: "map-s61" },
-                domEl("div", null, domEl("strong", null, "Traiteur: "), trs),
-                domEl("div", null, domEl("strong", null, "Photo: "), phs),
-                domEl("div", null, domEl("strong", null, "Zaffe: "), zfs)
+                domEl("div", null, domEl("strong", null, "Traiteur: "), namesForCat("traiteur")),
+                domEl("div", null, domEl("strong", null, "Photo: "), namesForCat("photographer")),
+                domEl("div", null, domEl("strong", null, "Zaffe: "), namesForCat("zaffe"))
               );
 
           return domEl(
@@ -1153,30 +815,13 @@
             domEl(
               "figure",
               { className: "venue-illustration-box" },
-              domEl(
-                "div",
-                { className: "map-s62" },
-                domEl("span", { className: "map-s63" }, v.region),
-                domEl("span", { className: "pill pill-green" }, v.nextOpen)
-              ),
-              domEl("img", {
-                src: v.sketch,
-                alt: `${v.name} illustration`,
-                width: "640",
-                height: "400",
-                className: "ink-sketch",
-                loading: idx < 6 ? "eager" : "lazy"
-              })
+              domEl("div", { className: "map-s62" }, domEl("span", { className: "map-s63" }, v.region), domEl("span", { className: "pill pill-green" }, v.nextOpen)),
+              domEl("img", { src: v.sketch, alt: `${v.name} illustration`, width: "640", height: "400", className: "ink-sketch", loading: idx < 6 ? "eager" : "lazy" })
             ),
             domEl(
               "div",
               { className: "venue-card-body" },
-              domEl(
-                "div",
-                { className: "map-s64" },
-                domEl("h3", { className: "map-s13" }, v.name),
-                domEl("strong", { className: "map-s65" }, priceBadge)
-              ),
+              domEl("div", { className: "map-s64" }, domEl("h3", { className: "map-s13" }, v.name), domEl("strong", { className: "map-s65" }, v.isLivePlace ? "Found Online" : `From ${formatMoney(v.usd)}`)),
               domEl("p", { className: "map-s66" }, `${v.setting} · ${v.cap}`),
               rosterNode,
               domEl(
@@ -1184,67 +829,49 @@
                 { className: "map-s67" },
                 domEl("button", { type: "button", className: "map-s50 btn-cedar", dataset: { action: "inspect-on-map", id: vid } }, "Show on Map"),
                 domEl("button", { type: "button", className: "btn-ghost", dataset: { action: "open-provider-chat", id: vid, name: v.name, city: v.region } }, "Message"),
-                v.isLivePlace
-                  ? null
-                  : domEl("button", { type: "button", className: "btn-ghost", dataset: { action: "toggle-save", id: vid } }, saveLabel)
+                v.isLivePlace ? null : domEl("button", { type: "button", className: "btn-ghost", dataset: { action: "toggle-save", id: vid } }, saved ? "Saved" : "Save")
               )
             )
           );
         })
       );
-    } else {
-      const list = app.filteredProviders || [];
-      const titles = {
-        traiteur: "Traiteur & Gastronomy",
-        photographer: "Photography & Cinema",
-        zaffe: "Zaffe & Folklore"
-      };
+      return;
+    }
 
-      if (!list.length) {
-        grid.replaceChildren(
+    const list = app.filteredProviders || [];
+    const titles = { traiteur: "Traiteur & Gastronomy", photographer: "Photography & Cinema", zaffe: "Zaffe & Folklore" };
+    if (!list.length) {
+      grid.replaceChildren(
+        domEl(
+          "article",
+          { className: "map-s59" },
+          domEl("h3", { className: "map-s60" }, `No vendor matches "${app.domainQuery}"`),
+          domEl("button", { type: "button", className: "btn-ghost", dataset: { action: "clear-all-filters" } }, "Clear all")
+        )
+      );
+      return;
+    }
+
+    grid.replaceChildren(
+      ...list.map(p => {
+        const pid = safeId(p.id);
+        const estates = app.venues.filter(v => v.providers.includes(p.id)).map(v => v.name).join(", ");
+        return domEl(
+          "article",
+          { className: "vendor-card" },
+          domEl("div", { className: "map-s68" }, domEl("span", { className: "map-s69 spaced-caps" }, titles[p.cat] || p.cat), domEl("strong", { className: "map-s70" }, `${formatMoney(p.price)} ${p.unit}`)),
+          domEl("h3", { className: "map-s10" }, p.name),
+          domEl("p", { className: "map-s71" }, p.bio),
+          domEl("p", { className: "map-s72" }, domEl("strong", null, "Contracted at: "), `${estates} · `, domEl("a", { href: buildCleanFilterUrl("/map", { q: p.name }, ""), className: "map-s73" }, "View on Map")),
           domEl(
-            "article",
-            { className: "map-s59" },
-            domEl("h3", { className: "map-s60" }, `No vendor matches "${app.domainQuery}"`),
-            domEl("button", { type: "button", className: "btn-ghost", dataset: { action: "clear-all-filters" } }, "Clear all")
+            "div",
+            { className: "map-s74" },
+            domEl("button", { type: "button", className: "map-s50 btn-cedar", dataset: { action: "open-provider-chat", id: pid } }, "Message Provider"),
+            domEl("button", { type: "button", className: "btn-ghost", dataset: { action: "book-provider", id: pid } }, "Request Booking")
           )
         );
-        return;
-      }
-
-      grid.replaceChildren(
-        ...list.map(p => {
-          const pid = safeId(p.id);
-          const estates = app.venues.filter(v => v.providers.includes(p.id)).map(v => v.name).join(", ");
-          const mapFilterUrl = buildCleanFilterUrl("/map", { q: p.name }, "");
-          return domEl(
-            "article",
-            { className: "vendor-card" },
-            domEl(
-              "div",
-              { className: "map-s68" },
-              domEl("span", { className: "map-s69 spaced-caps" }, titles[p.cat] || p.cat),
-              domEl("strong", { className: "map-s70" }, `${formatMoney(p.price)} ${p.unit}`)
-            ),
-            domEl("h3", { className: "map-s10" }, p.name),
-            domEl("p", { className: "map-s71" }, p.bio),
-            domEl(
-              "p",
-              { className: "map-s72" },
-              domEl("strong", null, "Contracted at: "),
-              `${estates} · `,
-              domEl("a", { href: mapFilterUrl, className: "map-s73" }, "View on Map")
-            ),
-            domEl(
-              "div",
-              { className: "map-s74" },
-              domEl("button", { type: "button", className: "map-s50 btn-cedar", dataset: { action: "open-provider-chat", id: pid } }, "Message Provider"),
-              domEl("button", { type: "button", className: "btn-ghost", dataset: { action: "book-provider", id: pid } }, "Request Booking")
-            )
-          );
-        })
-      );
-    }
+      })
+    );
   }
 
   // =========================================================================
@@ -1254,23 +881,23 @@
 
   function switchAuthPopupMode(mode) {
     const isReg = mode === "register";
-    document.getElementById("popLoginPanel").hidden = isReg;
-    document.getElementById("popRegisterPanel").hidden = !isReg;
+    byId("popLoginPanel").hidden = isReg;
+    byId("popRegisterPanel").hidden = !isReg;
 
-    const lBtn = document.getElementById("popTabLoginBtn");
-    const rBtn = document.getElementById("popTabRegisterBtn");
+    const lBtn = byId("popTabLoginBtn");
+    const rBtn = byId("popTabRegisterBtn");
     lBtn.setAttribute("aria-selected", String(!isReg));
     rBtn.setAttribute("aria-selected", String(isReg));
     lBtn.classList.toggle("is-active-pop-tab", !isReg);
     rBtn.classList.toggle("is-active-pop-tab", isReg);
 
-    const errEl = document.getElementById("popAuthError");
+    const errEl = byId("popAuthError");
     errEl.hidden = true;
     errEl.textContent = "";
   }
 
   function showPopupAuthError(msg) {
-    const errEl = document.getElementById("popAuthError");
+    const errEl = byId("popAuthError");
     errEl.textContent = msg || "Authentication failed. Please check your details.";
     errEl.hidden = false;
   }
@@ -1278,9 +905,9 @@
   function openAuthPopupModal(onAuthenticatedCallback, initialMode = "login") {
     pendingAuthCallback = typeof onAuthenticatedCallback === "function" ? onAuthenticatedCallback : null;
     switchAuthPopupMode(initialMode === "register" ? "register" : "login");
-    document.getElementById("authPopupModal").classList.add("open");
+    byId("authPopupModal").classList.add("open");
     setTimeout(() => {
-      const inp = document.getElementById(initialMode === "register" ? "popRegEmail" : "popLoginEmail");
+      const inp = byId(initialMode === "register" ? "popRegEmail" : "popLoginEmail");
       if (inp) {
         inp.focus();
       }
@@ -1288,7 +915,7 @@
   }
 
   function closeAuthPopupModal(clearPending = true) {
-    document.getElementById("authPopupModal").classList.remove("open");
+    byId("authPopupModal").classList.remove("open");
     if (clearPending) {
       pendingAuthCallback = null;
     }
@@ -1312,55 +939,21 @@
     }
   }
 
-  async function submitPopupLogin(e) {
+  async function submitPopupAuth(e, btnId, path, payload, makeWelcome, fallbackErr) {
     e.preventDefault();
     const form = e.currentTarget;
     if (!form.checkValidity()) {
       form.reportValidity();
       return;
     }
-    const btn = document.getElementById("popLoginSubmitBtn");
+    const btn = byId(btnId);
     btn.disabled = true;
     try {
-      const { data } = await apiPost("/login", {
-        email: document.getElementById("popLoginEmail").value.trim(),
-        password: document.getElementById("popLoginPassword").value,
-        next: "/map"
-      });
+      const { data } = await apiPost(path, payload);
       if (data.ok && data.couple) {
-        finishPopupAuthSuccess(data.couple, `Welcome back, ${data.couple.couple}!`);
+        finishPopupAuthSuccess(data.couple, makeWelcome(data.couple));
       } else {
-        showPopupAuthError(data.error || "Email or password is incorrect.");
-      }
-    } finally {
-      btn.disabled = false;
-    }
-  }
-
-  async function submitPopupRegister(e) {
-    e.preventDefault();
-    const form = e.currentTarget;
-    if (!form.checkValidity()) {
-      form.reportValidity();
-      return;
-    }
-    const btn = document.getElementById("popRegSubmitBtn");
-    btn.disabled = true;
-    try {
-      const { data } = await apiPost("/signup", {
-        email: document.getElementById("popRegEmail").value.trim(),
-        password: document.getElementById("popRegPassword").value,
-        couple_names: document.getElementById("popRegNames").value.trim(),
-        wedding_date: document.getElementById("popRegDate").value,
-        city: document.getElementById("popRegCity").value.trim(),
-        budget_total: document.getElementById("popRegBudget").value,
-        currency: "USD",
-        next: "/map"
-      });
-      if (data.ok && data.couple) {
-        finishPopupAuthSuccess(data.couple, `Mabrouk ${data.couple.couple}! Your account is ready.`);
-      } else {
-        showPopupAuthError(data.error || "Could not create account.");
+        showPopupAuthError(data.error || fallbackErr);
       }
     } finally {
       btn.disabled = false;
@@ -1372,32 +965,17 @@
       signOutRedirect: "/map",
       onSignInClick: () => openAuthPopupModal(null, "login")
     });
-    const vNav = document.getElementById("navBrowseVenuesLink");
-    const sNav = document.getElementById("navVendorsLink");
+    const vNav = byId("navBrowseVenuesLink");
+    const sNav = byId("navVendorsLink");
     if (vNav && sNav) {
       const onVendors = mapView.listOpen && mapView.dirMode === "vendors";
-      if (onVendors) {
-        vNav.removeAttribute("aria-current");
-        sNav.setAttribute("aria-current", "page");
-      } else {
-        sNav.removeAttribute("aria-current");
+      vNav.toggleAttribute("aria-current", !onVendors);
+      sNav.toggleAttribute("aria-current", onVendors);
+      if (!onVendors) {
         vNav.setAttribute("aria-current", "page");
+      } else {
+        sNav.setAttribute("aria-current", "page");
       }
-    }
-  }
-
-  async function setMapCurrency(curr) {
-    const { data } = await apiPost("/preferences/currency", { currency: curr });
-    if (data.ok) {
-      app.currency = data.currency;
-      syncMapHeader();
-      renderVenueRightTab();
-      renderPullUpListCards();
-      toast(
-        curr === "LBP"
-          ? `Display currency set to Lebanese Pounds (1 USD = ${app.lbpRate.toLocaleString()} LBP)`
-          : "Display currency set to US Dollars ($ USD)"
-      );
     }
   }
 
@@ -1418,11 +996,7 @@
       app.couple = data.couple;
       renderVenueRightTab();
       renderPullUpListCards();
-      toast(
-        data.action === "saved"
-          ? `Saved ${data.venueName} to your Dashboard shortlist!`
-          : `Removed ${data.venueName} from shortlist.`
-      );
+      toast(data.action === "saved" ? `Saved ${data.venueName} to your Dashboard shortlist!` : `Removed ${data.venueName} from shortlist.`);
     }
   }
 
@@ -1435,10 +1009,7 @@
       toast("Click an open white date on the calendar first.");
       return;
     }
-    const { data } = await apiPost("/bookings/venue-date", {
-      venue_code: venueId,
-      iso_date: mapView.pickedIso
-    });
+    const { data } = await apiPost("/bookings/venue-date", { venue_code: venueId, iso_date: mapView.pickedIso });
     if (data.ok) {
       app.venues = data.venues;
       syncMapFilteredVenuesFromCatalog();
@@ -1459,13 +1030,9 @@
     if (p) {
       return { code: p.id, name: p.name, city: p.city || "Lebanon" };
     }
-    const v = app.venues.find(x => x.id === code);
+    const v = app.venues.find(x => x.id === code) || getMapPointsForRole().find(x => x.id === code && !x.isPrivateCustom);
     if (v) {
       return { code: v.id, name: v.name, city: v.region || "Lebanon" };
-    }
-    const pt = getMapPointsForRole().find(x => x.id === code && !x.isPrivateCustom);
-    if (pt) {
-      return { code: pt.id, name: pt.name, city: pt.region || "Lebanon" };
     }
     if (explicitName && !String(code).startsWith("cv_")) {
       return { code, name: explicitName, city: explicitCity || "Lebanon" };
@@ -1483,32 +1050,24 @@
       return;
     }
     activeChatTarget = meta;
-    document.getElementById("provChatTitle").textContent = `${meta.name} · 3a2belkon Thread`;
+    byId("provChatTitle").textContent = `${meta.name} · 3a2belkon Thread`;
     renderProviderChatLogOnMap();
-    document.getElementById("providerChatModal").classList.add("open");
-    document.getElementById("providerChatInput").focus();
+    byId("providerChatModal").classList.add("open");
+    byId("providerChatInput").focus();
   }
 
-  function closeProviderChatModal() {
-    document.getElementById("providerChatModal").classList.remove("open");
-  }
+  const closeProviderChatModal = () => byId("providerChatModal").classList.remove("open");
 
   function renderProviderChatLogOnMap() {
     const w = currentWedding();
-    const logEl = document.getElementById("provChatLog");
+    const logEl = byId("provChatLog");
     if (!w) {
       return;
     }
     const msgs = (w.providerMessages || []).filter(m => m.providerCode === activeChatTarget.code);
     if (!msgs.length) {
       logEl.replaceChildren(
-        domEl(
-          "p",
-          { className: "map-s75" },
-          "Start your private 3a2belkon conversation with ",
-          domEl("strong", null, activeChatTarget.name),
-          " below. All quotes & Raaboun terms stay inside 3a2belkon."
-        )
+        domEl("p", { className: "map-s75" }, "Start your private 3a2belkon conversation with ", domEl("strong", null, activeChatTarget.name), " below. All quotes & Raaboun terms stay inside 3a2belkon.")
       );
       return;
     }
@@ -1532,12 +1091,12 @@
       openAuthPopupModal(() => submitProviderChatOnMap(e), "login");
       return;
     }
-    const inp = document.getElementById("providerChatInput");
+    const inp = byId("providerChatInput");
     const message = inp.value.trim();
     if (!message || !activeChatTarget.code) {
       return;
     }
-    const btn = document.getElementById("sendProvMsgBtn");
+    const btn = byId("sendProvMsgBtn");
     btn.disabled = true;
     try {
       const { data } = await apiPost("/messages/provider", {
@@ -1572,7 +1131,6 @@
   }
 
   let lastAutoLiveCity = null;
-
   async function autoLoadAvailableVenues() {
     const regToken = (app.parsedDomainTokens || []).find(t => t.kind === "Region");
     const targetCities = regToken ? [regToken.label] : ["Byblos", "Batroun", "Beirut", "Jounieh"];
@@ -1586,9 +1144,7 @@
       const responses = await Promise.all(
         targetCities.map(async c => {
           try {
-            const resp = await fetch(`/api/geoapify/places?city=${encodeParam(c)}`, {
-              headers: { Accept: "application/json" }
-            });
+            const resp = await fetch(`/api/geoapify/places?city=${encodeParam(c)}`, { headers: { Accept: "application/json" } });
             if (!resp.ok) {
               throw new Error(`HTTP ${resp.status}`);
             }
@@ -1600,17 +1156,17 @@
       );
       const seen = new Set();
       const merged = [];
-      responses.forEach(data => {
+      for (const data of responses) {
         if (data && data.ok && Array.isArray(data.places)) {
-          data.places.forEach(p => {
+          for (const p of data.places) {
             const key = String(p.name || "").trim().toLowerCase();
             if (key && !seen.has(key)) {
               seen.add(key);
               merged.push(p);
             }
-          });
+          }
         }
-      });
+      }
       if (merged.length) {
         mapView.livePlaces = merged;
         renderInlineDomainChipsAndSummary();
@@ -1623,44 +1179,86 @@
   }
 
   // ---------- Event Listeners (zero inline HTML event handlers) ----------
-  document.getElementById("domainSearchForm").addEventListener("submit", submitDomainSearch);
-  document.getElementById("mapSearchBoxWrap").addEventListener("click", focusDomainInput);
-  document.getElementById("domainSearchInput").addEventListener("input", onDomainInputType);
-  document.getElementById("domainSearchInput").addEventListener("keydown", onDomainInputKeydown);
-  document.getElementById("clearAllFiltersBtn").addEventListener("click", clearAllDomainRules);
+  byId("domainSearchForm").addEventListener("submit", e => {
+    e.preventDefault();
+    clearTimeout(typeSearchTimer);
+    const typed = byId("domainSearchInput").value.trim();
+    closeDomainSuggestions();
+    applyDomainQueryLive(compiledQueryFromActiveTokens(typed), false, Boolean(typed));
+  });
+  byId("mapSearchBoxWrap").addEventListener("click", e => {
+    if (!e.target.closest("button") && !e.target.closest(".filter-dropdown-menu")) {
+      byId("domainSearchInput").focus();
+    }
+  });
+  byId("domainSearchInput").addEventListener("input", onDomainInputType);
+  byId("domainSearchInput").addEventListener("keydown", e => {
+    const inp = byId("domainSearchInput");
+    if (e.key === "Backspace" && !inp.value && (app.parsedDomainTokens || []).length > 0) {
+      e.preventDefault();
+      removeDomainChipAtIndex(app.parsedDomainTokens.length - 1);
+    }
+  });
+  byId("clearAllFiltersBtn").addEventListener("click", clearAllDomainRules);
 
-  document.getElementById("popupLoginForm").addEventListener("submit", submitPopupLogin);
-  document.getElementById("popupRegisterForm").addEventListener("submit", submitPopupRegister);
-  document.getElementById("providerChatForm").addEventListener("submit", submitProviderChatOnMap);
+  byId("popupLoginForm").addEventListener("submit", e =>
+    submitPopupAuth(
+      e,
+      "popLoginSubmitBtn",
+      "/login",
+      { email: byId("popLoginEmail").value.trim(), password: byId("popLoginPassword").value, next: "/map" },
+      c => `Welcome back, ${c.couple}!`,
+      "Email or password is incorrect."
+    )
+  );
+  byId("popupRegisterForm").addEventListener("submit", e =>
+    submitPopupAuth(
+      e,
+      "popRegSubmitBtn",
+      "/signup",
+      {
+        email: byId("popRegEmail").value.trim(),
+        password: byId("popRegPassword").value,
+        couple_names: byId("popRegNames").value.trim(),
+        wedding_date: byId("popRegDate").value,
+        city: byId("popRegCity").value.trim(),
+        budget_total: byId("popRegBudget").value,
+        currency: "USD",
+        next: "/map"
+      },
+      c => `Mabrouk ${c.couple}! Your account is ready.`,
+      "Could not create account."
+    )
+  );
+  byId("providerChatForm").addEventListener("submit", submitProviderChatOnMap);
 
-  const authModal = document.getElementById("authPopupModal");
+  const authModal = byId("authPopupModal");
+  const chatModal = byId("providerChatModal");
   authModal.addEventListener("click", e => {
     if (e.target === authModal) {
       closeAuthPopupModal();
     }
   });
-
-  const chatModal = document.getElementById("providerChatModal");
   chatModal.addEventListener("click", e => {
     if (e.target === chatModal) {
       closeProviderChatModal();
     }
   });
 
-  window.pageHandlesCurrency = true;
-  document.querySelectorAll(".curr-btn[data-curr]").forEach(btn => {
-    btn.addEventListener("click", () => setMapCurrency(btn.dataset.curr));
+  bindCurrencyButtons(curr => {
+    syncMapHeader();
+    renderVenueRightTab();
+    renderPullUpListCards();
+    toast(curr === "LBP" ? `Display currency set to Lebanese Pounds (1 USD = ${app.lbpRate.toLocaleString()} LBP)` : "Display currency set to US Dollars ($ USD)");
   });
 
   document.addEventListener("click", e => {
     const pillBtn = e.target.closest(".filter-pill-btn[data-filter-key]");
     if (pillBtn) {
       e.stopPropagation();
-      const key = pillBtn.getAttribute("data-filter-key");
-      openFilterDropdown(key, pillBtn);
+      openFilterDropdown(pillBtn.dataset.filterKey, pillBtn);
       return;
     }
-
     if (!e.target.closest("#filterBarAnchor")) {
       closeDomainSuggestions();
     }
@@ -1669,23 +1267,29 @@
     if (!target) {
       return;
     }
-    const action = target.getAttribute("data-action");
-    const id = target.getAttribute("data-id") || "";
-
+    const { action, id = "" } = target.dataset;
     if (action === "add-domain-value") {
-      addValueToDomainAndSuggestAgain(target.getAttribute("data-expr") || "");
+      byId("domainSearchInput").value = "";
+      closeDomainSuggestions();
+      applyDomainQueryLive(compiledQueryFromActiveTokens(target.dataset.expr || ""), false, false);
     } else if (action === "remove-domain-chip") {
-      removeDomainChipAtIndex(Number(target.getAttribute("data-idx")));
+      removeDomainChipAtIndex(Number(target.dataset.idx));
     } else if (action === "close-domain-popover") {
       closeDomainSuggestions();
     } else if (action === "clear-all-filters") {
       clearAllDomainRules();
     } else if (action === "toggle-map-type") {
-      toggleMapType();
+      mapView.mapType = mapView.mapType === "m" ? "k" : "m";
+      byId("gmapTypeBtn").textContent = mapView.mapType === "m" ? "Satellite" : "Roadmap";
+      renderMapViewport();
     } else if (action === "reset-map-view") {
-      resetLebanonOverview();
+      mapView.centerLat = 34.0550;
+      mapView.centerLon = 35.6100;
+      mapView.zoom = 10;
+      renderMapViewport();
     } else if (action === "step-map-zoom") {
-      stepMapZoom(Number(target.getAttribute("data-delta")) || 0);
+      mapView.zoom = clampZoom(mapView.zoom + (Number(target.dataset.delta) || 0));
+      renderMapViewport();
     } else if (action === "close-right-tab") {
       closeVenueRightTab();
     } else if (action === "open-pullup-list") {
@@ -1693,11 +1297,13 @@
     } else if (action === "close-pullup-list") {
       setPullUpListOpen(false);
     } else if (action === "switch-dir-mode") {
-      switchListDirectoryMode(target.getAttribute("data-mode") || "venues");
+      mapView.dirMode = target.dataset.mode === "vendors" ? "vendors" : "venues";
+      closeDomainSuggestions();
+      applyDomainQueryLive(app.domainQuery, false, true);
     } else if (action === "close-auth-popup") {
       closeAuthPopupModal();
     } else if (action === "switch-popup-mode") {
-      switchAuthPopupMode(target.getAttribute("data-mode") || "login");
+      switchAuthPopupMode(target.dataset.mode || "login");
     } else if (action === "close-provider-chat") {
       closeProviderChatModal();
     } else if (action === "click-pin") {
@@ -1707,49 +1313,38 @@
     } else if (action === "toggle-save") {
       toggleSaveOnMap(id);
     } else if (action === "step-cal") {
-      const dir = Number(target.getAttribute("data-dir")) || 0;
-      mapView.calMonthIdx = Math.max(0, Math.min(months.length - 1, mapView.calMonthIdx + dir));
+      mapView.calMonthIdx = Math.max(0, Math.min(months.length - 1, mapView.calMonthIdx + (Number(target.dataset.dir) || 0)));
       mapView.pickedIso = null;
       renderVenueRightTab();
     } else if (action === "pick-cal-date") {
-      mapView.pickedIso = target.getAttribute("data-iso") || null;
+      mapView.pickedIso = target.dataset.iso || null;
       renderVenueRightTab();
     } else if (action === "reserve-date") {
       reserveDateOnRightTab(id);
     } else if (action === "book-provider") {
       requestVendorFromList(id);
     } else if (action === "open-provider-chat") {
-      openProviderChatOnMap(
-        id,
-        target.getAttribute("data-name") || "",
-        target.getAttribute("data-city") || ""
-      );
+      openProviderChatOnMap(id, target.dataset.name || "", target.dataset.city || "");
     }
   });
 
-  window.addEventListener("popstate", () => {
-    window.location.reload();
-  });
-
+  window.addEventListener("popstate", () => window.location.reload());
   document.addEventListener("keydown", e => {
     if (e.key === "Escape") {
       if (authModal.classList.contains("open")) {
         closeAuthPopupModal();
-        return;
-      }
-      if (chatModal.classList.contains("open")) {
+      } else if (chatModal.classList.contains("open")) {
         closeProviderChatModal();
-        return;
-      }
-      closeDomainSuggestions();
-      if (mapView.listOpen) {
-        setPullUpListOpen(false);
       } else {
-        closeVenueRightTab();
+        closeDomainSuggestions();
+        if (mapView.listOpen) {
+          setPullUpListOpen(false);
+        } else {
+          closeVenueRightTab();
+        }
       }
     }
   });
-
   window.addEventListener("resize", () => renderMapViewport());
 
   renderInlineDomainChipsAndSummary();
@@ -1776,7 +1371,7 @@
     }
   }
 
-  document.getElementById("pullUpListSheet").classList.toggle("open", mapView.listOpen);
+  byId("pullUpListSheet").classList.toggle("open", mapView.listOpen);
   document.body.classList.toggle("list-open", mapView.listOpen);
   renderMapViewport();
   renderPullUpListCards();
