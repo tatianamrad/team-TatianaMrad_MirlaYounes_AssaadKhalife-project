@@ -19,6 +19,9 @@ Maintained in accordance with **GIN446 — Web Programming** Responsible AI & Ex
 3. **Strict HTML5, CSS & Safe DOM Refactor (`templates/*`, `static/css/*`, `static/js/*`):**
    - Removed all inline `<style>`, `style="..."`, inline `<script>`, `on*=` event attributes, `var` declarations, and `.innerHTML` calls in favor of external `defer` scripts, `addEventListener`, and `domEl()`/`svgEl()` safe DOM builders.
    - **Verification:** Static compliance tests in `tests/test_app.py` scan every `.html` and `.js` file to enforce zero regressions, alongside live browser verification in light and dark color schemes.
+4. **Bundle Optimization & Multi-Layer Escaping Audit (`validators.py`, `domain_search.py`, `gemini_client.py`, `static/*`):**
+   - Removed unused legacy `static/style.css` (and its render-blocking Google Fonts `@import`) and `static/js/home.js`, added SQLAlchemy `selectinload`/`joinedload` eager loading, re-optimized WebP assets, escaped SQL `ILIKE` `%`/`_` wildcards, stripped ASCII control characters on server inputs and redirects, escaped Markdown metacharacters in AI context strings, and restricted AI chat clickable links to verified internal paths.
+   - **Verification:** Verified via `test_multi_layer_escaping_and_bundle_hygiene` in `tests/test_app.py` and live browser checks across desktop and `390×844` mobile viewports.
 
 ## 3. Rejected / Corrected AI Outputs
 

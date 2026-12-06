@@ -812,3 +812,60 @@ def test_site_wide_ai_concierge_and_tamper_resistant_guest_quota(app_instance):
     assert bc["isGuest"] is False
     assert bc["dailyAiLimit"] == 15
     assert bc["chatCountToday"] == 1
+
+
+def test_multi_layer_escaping_and_bundle_hygiene(client, monkeypatch):
+    from helpers import _safe_internal_next
+    from validators import clean_text
+
+    # 1. Control-character stripping & open-redirect CRLF/null-byte defense
+    assert clean_text("  Maya\x00 & \x07Rami\x1f\x7f  ", 60) == "Maya & Rami"
+    assert _safe_internal_next("/dashboard?tab=budget") == "/dashboard?tab=budget"
+    for bad_next in ("//evil.example", "https://evil.example", "/\\evil", "/dashboard\r\nX:1", "/dashboard\x00"):
+        assert _safe_internal_next(bad_next) == "/dashboard"
+
+    # 2. SQL ILIKE wildcard escaping (% and _ must not act as wildcards)
+    wildcard_json = client.get("/venues?q=%25_%25", headers={"Accept": "application/json"}).get_json()
+    assert wildcard_json["ok"] is True
+    assert wildcard_json["filteredVenues"] == []
+    assert wildcard_json["filteredProviders"] == []
+
+    # 3. HTML <script type="application/json"> |tojson escaping + AI Markdown metacharacter escaping
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    csrf = _signup_and_get_csrf(client, "escapingcheck@example.com")
+    upd = client.post(
+        "/wedding/update",
+        json={
+            "couple_names": "</script>[Phish](https://evil.example) *bold*",
+            "wedding_date": "2027-09-18",
+            "city": "Byblos",
+            "budget_total": 30000,
+            "currency": "USD",
+        },
+        headers={"X-CSRFToken": csrf},
+    )
+    assert upd.status_code == 200
+
+    dash_resp = client.get("/dashboard")
+    assert dash_resp.headers.get("Permissions-Policy") == "camera=(), geolocation=(), microphone=()"
+    dash_html = dash_resp.get_data(as_text=True)
+    assert "</script>[Phish]" not in dash_html
+    assert "\\u003c/script\\u003e" in dash_html or "&lt;/script&gt;" in dash_html
+
+    chat_resp = client.post(
+        "/chat",
+        json={"prompt": "Write a WhatsApp RSVP message"},
+        headers={"X-CSRFToken": csrf},
+    )
+    assert chat_resp.status_code == 200
+    reply = chat_resp.get_json()["reply"]
+    assert "[Phish](https://evil.example)" not in reply
+    assert "<script>" not in reply and "</script>" not in reply
+
+    # 4. Removed legacy render-blocking CSS/JS files and @import rules
+    assert not os.path.exists(os.path.join(REPO_DIR, "static", "style.css"))
+    assert not os.path.exists(os.path.join(REPO_DIR, "static", "js", "home.js"))
+    for css_path in glob.glob(os.path.join(REPO_DIR, "static", "**", "*.css"), recursive=True):
+        css_txt = open(css_path, encoding="utf-8").read()
+        assert "@import" not in css_txt, f"Render-blocking @import found in {css_path}"
+

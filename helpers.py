@@ -1,14 +1,16 @@
 """
-helpers.py -- Shared session, CSRF, OAuth, rate-limiting, RBAC, and SQLAlchemy
-serialization helpers for 3a2belkon's modular Flask Blueprints.
+helpers.py -- Shared session, CSRF, OAuth, rate-limiting, RBAC, currency math,
+and eager-loaded SQLAlchemy serialization helpers for 3a2belkon.
 """
 from datetime import date
+from decimal import Decimal, InvalidOperation
 from functools import wraps
 import glob
 import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 
 from authlib.integrations.flask_client import OAuth
@@ -16,8 +18,9 @@ from dotenv import dotenv_values
 from flask import abort, current_app, flash, g, jsonify, redirect, request, session, url_for
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
-from sqlalchemy import func, or_
+from sqlalchemy import func
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import joinedload, selectinload
 
 from models import (
     GuestAiUsage,
@@ -32,6 +35,16 @@ DAILY_AI_LIMIT = 15
 GUEST_DAILY_AI_LIMIT = int(os.environ.get("GUEST_DAILY_AI_LIMIT", "5"))
 GLOBAL_DAILY_AI_LIMIT = int(os.environ.get("GLOBAL_DAILY_AI_LIMIT", "200"))
 MAX_GUESTS_PER_WEDDING = 500
+MAX_BUDGET_ITEM_USD = Decimal("9999999999.99")
+_CTRL_RE = re.compile(r"[\x00-\x1f\x7f]")
+
+oauth = OAuth()
+limiter = Limiter(
+    key_func=get_remote_address,
+    storage_uri=os.environ.get("RATELIMIT_STORAGE_URI", "memory://"),
+    default_limits=["300 per minute"],
+)
+_REPO_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
 def get_max_guests_per_wedding():
@@ -46,20 +59,45 @@ def get_global_daily_ai_limit():
     return int(current_app.config.get("GLOBAL_DAILY_AI_LIMIT", GLOBAL_DAILY_AI_LIMIT))
 
 
+def req_data():
+    """Return JSON body dict if present, otherwise form parameters."""
+    return (request.get_json(silent=True) if request.is_json else None) or request.get_json(silent=True) or request.form
+
+
+def json_ok(**payload):
+    return jsonify({"ok": True, **payload})
+
+
+def json_err(error, status=400, **extra):
+    return jsonify({"ok": False, "error": error, **extra}), status
+
+
+def to_usd(amount, curr=None):
+    """Convert USD or LBP user input safely into bounded Decimal(12, 2) USD."""
+    active_curr, rate = get_currency_prefs()
+    unit = str(curr or active_curr).strip().upper()
+    try:
+        val = max(Decimal("0"), Decimal(str(amount if amount not in (None, "") else 0)))
+    except (InvalidOperation, ValueError):
+        val = Decimal("0")
+    if unit == "LBP":
+        val = val / Decimal(str(rate))
+    return min(MAX_BUDGET_ITEM_USD, val.quantize(Decimal("0.01")))
+
+
+# ---------- Tamper-Resistant Guest & Global AI Quotas ------------------------
+
 def _client_ip_for_quota():
     if os.environ.get("RENDER"):
-        xff = request.headers.get("X-Forwarded-For", "")
-        if xff:
-            first_ip = xff.split(",")[0].strip()
-            if first_ip:
-                return first_ip
+        first_ip = request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+        if first_ip:
+            return first_ip
     return str(request.remote_addr or "127.0.0.1").strip()
 
 
 def _guest_visitor_keys(create_session_token=False):
     secret = str(current_app.secret_key or "3a2belkon-guest-quota").encode("utf-8")
-    client_ip = _client_ip_for_quota()
-    ip_digest = hmac.new(secret, client_ip.encode("utf-8"), hashlib.sha256).hexdigest()[:40]
+    ip_digest = hmac.new(secret, _client_ip_for_quota().encode("utf-8"), hashlib.sha256).hexdigest()[:40]
     keys = [f"ip:{ip_digest}"]
 
     guest_id = str(session.get("guest_ai_id") or "").strip()
@@ -77,10 +115,9 @@ def _guest_visitor_keys(create_session_token=False):
 
 def get_guest_ai_used_today(today=None):
     target_day = today or date.today()
-    keys = _guest_visitor_keys(create_session_token=False)
     rows = GuestAiUsage.query.filter(
         GuestAiUsage.quota_date == target_day,
-        GuestAiUsage.visitor_key.in_(keys),
+        GuestAiUsage.visitor_key.in_(_guest_visitor_keys(False)),
     ).all()
     return max((int(r.chat_count or 0) for r in rows), default=0)
 
@@ -118,14 +155,8 @@ def get_global_ai_used_today(today):
     )
     return int(user_total or 0) + int(guest_total or 0)
 
-oauth = OAuth()
-limiter = Limiter(
-    key_func=get_remote_address,
-    storage_uri=os.environ.get("RATELIMIT_STORAGE_URI", "memory://"),
-    default_limits=["300 per minute"],
-)
-_REPO_DIR = os.path.dirname(os.path.abspath(__file__))
 
+# ---------- Google OAuth 2.0 (Authlib) ---------------------------------------
 
 def init_oauth(app):
     """Initialize Authlib Google OpenID Connect client."""
@@ -141,8 +172,7 @@ def init_oauth(app):
 
 def _discover_client_secret_json():
     """Auto-detect a local gitignored Google Cloud Console client_secret*.json file if present."""
-    search_dirs = [_REPO_DIR, os.path.dirname(_REPO_DIR)]
-    for directory in search_dirs:
+    for directory in (_REPO_DIR, os.path.dirname(_REPO_DIR)):
         for path in sorted(glob.glob(os.path.join(directory, "client_secret*.json"))):
             try:
                 with open(path, "r", encoding="utf-8") as fh:
@@ -158,13 +188,9 @@ def _discover_client_secret_json():
 
 
 def resolve_google_oauth_credentials():
-    """
-    Resolve Google OAuth 2.0 Client ID & Secret strictly from environment / .env
-    (or local gitignored client_secret*.json), never from database tables.
-    """
+    """Resolve Google OAuth Client ID & Secret strictly from env / .env / local gitignored json."""
     env_file = os.path.join(_REPO_DIR, ".env")
     dotenv_map = dotenv_values(env_file) if os.path.exists(env_file) else {}
-
     cid = (
         os.environ.get("GOOGLE_CLIENT_ID", "").strip()
         or str(dotenv_map.get("GOOGLE_CLIENT_ID") or "").strip()
@@ -175,13 +201,7 @@ def resolve_google_oauth_credentials():
         or str(dotenv_map.get("GOOGLE_CLIENT_SECRET") or "").strip()
         or str(current_app.config.get("GOOGLE_CLIENT_SECRET", "")).strip()
     )
-
-    if not (cid and csec):
-        j_cid, j_csec = _discover_client_secret_json()
-        if j_cid and j_csec:
-            cid, csec = j_cid, j_csec
-
-    return cid, csec
+    return (cid, csec) if (cid and csec) else _discover_client_secret_json()
 
 
 def is_google_oauth_configured():
@@ -225,10 +245,7 @@ def get_csrf_token():
 
 
 def establish_authenticated_session(user, currency=None):
-    """
-    Prevent session fixation (OWASP A07) by clearing the existing session
-    before binding user_id and generating a fresh CSRF token.
-    """
+    """Prevent session fixation (OWASP A07) by clearing session before binding user_id."""
     curr, rate = get_currency_prefs()
     scheme = get_color_scheme_pref()
     guest_id = str(session.get("guest_ai_id") or "").strip()
@@ -270,16 +287,14 @@ def wants_json():
 
 
 def _safe_internal_next(raw_next, default="/dashboard"):
-    val = str(raw_next or "").strip()
-    if val in ("map", "/map"):
-        return "/map"
-    if val in ("dashboard", "/dashboard"):
-        return "/dashboard"
-    if val in ("profile", "/profile"):
-        return "/profile"
-    if val in ("home", "/"):
-        return "/"
-    if val.startswith("/") and not val.startswith("//") and "\\" not in val and not val.startswith("/\\"):
+    raw = str(raw_next or "")
+    if _CTRL_RE.search(raw):
+        return default
+    val = raw.strip()
+    aliases = {"map": "/map", "/map": "/map", "dashboard": "/dashboard", "/dashboard": "/dashboard", "profile": "/profile", "/profile": "/profile", "home": "/", "/": "/"}
+    if val in aliases:
+        return aliases[val]
+    if val.startswith("/") and not val.startswith("//") and "\\" not in val:
         return val
     return default
 
@@ -291,9 +306,8 @@ def login_required(view):
         if not user or not user.is_active or not user.wedding:
             session.pop("user_id", None)
             if wants_json():
-                return jsonify({"ok": False, "error": "Please sign in to continue."}), 401
-            next_target = request.full_path.rstrip("?")
-            return redirect(url_for("auth.auth_page", next=next_target))
+                return json_err("Please sign in to continue.", 401)
+            return redirect(url_for("auth.auth_page", next=request.full_path.rstrip("?")))
         return view(*args, **kwargs)
     return wrapped
 
@@ -304,25 +318,17 @@ def admin_required(view):
     def wrapped(*args, **kwargs):
         user = get_current_user()
         if not user or not user.is_admin:
-            current_app.logger.warning(
-                "SECURITY 403 admin_required denied user_id=%s path=%s",
-                user.id if user else None,
-                request.path,
-            )
+            current_app.logger.warning("SECURITY 403 admin_required denied user_id=%s path=%s", user.id if user else None, request.path)
             abort(403, description="Administrator privileges are required.")
         return view(*args, **kwargs)
     return wrapped
 
 
 def require_wedding_ownership(model_cls, row_id, user, label="Record"):
-    """
-    Enforce row ownership (OWASP A01 against IDOR):
-      - Returns (None, (response, 404)) if the ID does not exist.
-      - Calls abort(403) and logs a security event if the row belongs to another wedding.
-    """
+    """Enforce row ownership (OWASP A01 against IDOR)."""
     row = db.session.get(model_cls, int(row_id))
     if row is None:
-        return None, (jsonify({"ok": False, "error": f"{label} not found."}), 404)
+        return None, json_err(f"{label} not found.", 404)
     if row.wedding_id != user.wedding.id:
         current_app.logger.warning(
             "SECURITY 403 IDOR denied user_id=%s wedding_id=%s target=%s:%s path=%s",
@@ -371,11 +377,10 @@ def get_currency_prefs():
 
 
 def get_stored_geoapify_key():
-    """Resolve Geoapify API key from environment variables (.env / Render)."""
     return os.environ.get("GEOAPIFY_KEY", "").strip()
 
 
-# ---------- Public & Couple Serializers --------------------------------------
+# ---------- Public & Couple Serializers (Eager-Loaded) -----------------------
 
 def _normalize_static_webp_path(path):
     raw = str(path or "").strip()
@@ -422,7 +427,14 @@ def serialize_provider_row(p):
 
 def serialize_public_catalog():
     providers_rows = ServiceProvider.query.filter_by(is_active=True).order_by(ServiceProvider.id.asc()).all()
-    venues_rows = VenueCatalog.query.order_by(VenueCatalog.id.asc()).all()
+    venues_rows = (
+        VenueCatalog.query.options(
+            selectinload(VenueCatalog.provider_links).joinedload(VenueProvider.provider),
+            selectinload(VenueCatalog.booked_dates),
+        )
+        .order_by(VenueCatalog.id.asc())
+        .all()
+    )
     return (
         [serialize_provider_row(p) for p in providers_rows],
         [serialize_venue_row(v) for v in venues_rows],
@@ -430,13 +442,9 @@ def serialize_public_catalog():
 
 
 def parse_venue_filters_from_url():
-    q = request.args.get("q", "").strip()
-    region = request.args.get("region", "").strip()
-    setting = request.args.get("setting", "").strip()
     traiteur_id = request.args.get("traiteur_id", "").strip()
     photographer_id = request.args.get("photographer_id", "").strip()
     zaffe_id = request.args.get("zaffe_id", "").strip()
-
     hero_prov = request.args.get("provider", "").strip()
     if hero_prov:
         p = ServiceProvider.query.filter_by(code=hero_prov, is_active=True).first()
@@ -447,52 +455,14 @@ def parse_venue_filters_from_url():
                 photographer_id = p.code
             elif p.category == "zaffe" and not zaffe_id:
                 zaffe_id = p.code
-
     return {
-        "q": q,
-        "region": region,
-        "setting": setting,
+        "q": request.args.get("q", "").strip(),
+        "region": request.args.get("region", "").strip(),
+        "setting": request.args.get("setting", "").strip(),
         "traiteur_id": traiteur_id,
         "photographer_id": photographer_id,
         "zaffe_id": zaffe_id,
     }
-
-
-def query_filtered_venues_sql(filters):
-    query = VenueCatalog.query
-
-    if filters["q"]:
-        pattern = f"%{filters['q']}%"
-        query = query.filter(
-            or_(VenueCatalog.name.ilike(pattern), VenueCatalog.region.ilike(pattern))
-        )
-    if filters["region"]:
-        query = query.filter(VenueCatalog.region == filters["region"])
-    if filters["setting"]:
-        query = query.filter(VenueCatalog.setting == filters["setting"])
-
-    selected_codes = [
-        c for c in (filters["traiteur_id"], filters["photographer_id"], filters["zaffe_id"]) if c
-    ]
-    if selected_codes:
-        prov_rows = ServiceProvider.query.filter(
-            ServiceProvider.code.in_(selected_codes),
-            ServiceProvider.is_active.is_(True),
-        ).all()
-        if len(prov_rows) != len(set(selected_codes)):
-            return []
-        prov_ids = [p.id for p in prov_rows]
-        matching_venue_ids = (
-            db.session.query(VenueProvider.venue_id)
-            .filter(VenueProvider.provider_id.in_(prov_ids))
-            .group_by(VenueProvider.venue_id)
-            .having(func.count(func.distinct(VenueProvider.provider_id)) == len(prov_ids))
-            .subquery()
-        )
-        query = query.filter(VenueCatalog.id.in_(db.session.query(matching_venue_ids.c.venue_id)))
-
-    rows = query.order_by(VenueCatalog.id.asc()).all()
-    return [serialize_venue_row(v) for v in rows]
 
 
 def parse_service_filters_from_url():
@@ -502,28 +472,6 @@ def parse_service_filters_from_url():
         "city": request.args.get("city", "").strip(),
         "venue_code": request.args.get("venue_code", "").strip(),
     }
-
-
-def query_filtered_providers_sql(sfilters):
-    query = ServiceProvider.query.filter(ServiceProvider.is_active.is_(True))
-    if sfilters["q"]:
-        pattern = f"%{sfilters['q']}%"
-        query = query.filter(
-            or_(ServiceProvider.name.ilike(pattern), ServiceProvider.description.ilike(pattern))
-        )
-    if sfilters["category"]:
-        query = query.filter(ServiceProvider.category == sfilters["category"])
-    if sfilters["city"]:
-        query = query.filter(ServiceProvider.city == sfilters["city"])
-    if sfilters["venue_code"]:
-        venue = VenueCatalog.query.filter_by(code=sfilters["venue_code"]).first()
-        if not venue:
-            return []
-        query = query.join(VenueProvider, VenueProvider.provider_id == ServiceProvider.id).filter(
-            VenueProvider.venue_id == venue.id
-        )
-    rows = query.order_by(ServiceProvider.id.asc()).all()
-    return [serialize_provider_row(p) for p in rows]
 
 
 def serialize_couple_workspace(user):
@@ -537,92 +485,6 @@ def serialize_couple_workspace(user):
         commit_or_rollback()
 
     w = user.wedding
-    saved_dir_codes = [
-        sv.venue_code for sv in w.saved_venues if sv.source == "directory" and sv.venue_code
-    ]
-    saved_venue_details = [
-        {
-            "id": sv.id,
-            "source": sv.source,
-            "venueCode": sv.venue_code or "",
-            "name": sv.name,
-            "town": sv.town,
-            "notes": sv.notes,
-            "status": sv.status,
-            "rating": sv.rating,
-        }
-        for sv in w.saved_venues
-    ]
-    custom_venues = [
-        {
-            "id": f"cv_{sv.id}",
-            "dbId": sv.id,
-            "name": sv.name,
-            "town": sv.town,
-            "lat": float(sv.lat) if sv.lat is not None else None,
-            "lon": float(sv.lon) if sv.lon is not None else None,
-            "notes": sv.notes,
-            "status": sv.status,
-            "rating": sv.rating,
-        }
-        for sv in w.saved_venues
-        if sv.source == "custom"
-    ]
-    guests = [
-        {
-            "id": g_row.id,
-            "name": g_row.name,
-            "phone": g_row.phone,
-            "status": g_row.rsvp_status,
-            "plus": g_row.plus_ones,
-            "diet": g_row.dietary_notes,
-        }
-        for g_row in w.guests
-    ]
-    budget = [
-        {
-            "id": b.id,
-            "cat": b.category,
-            "item": b.title,
-            "est": float(b.estimated_usd),
-            "act": float(b.actual_usd),
-            "stage": b.payment_status,
-        }
-        for b in w.budget_items
-    ]
-    bookings = [
-        {
-            "id": bk.id,
-            "kind": bk.booking_kind,
-            "venueId": bk.venue_code,
-            "providerCode": (
-                bk.provider.code
-                if bk.provider
-                else (bk.venue_code or "")
-            ),
-            "isCustomProvider": bool(
-                bk.booking_kind == "service" and bk.provider_id is None and not bk.venue_code
-            ),
-            "type": bk.request_type,
-            "name": bk.target_name,
-            "date": bk.event_date,
-            "usd": float(bk.budget_estimate_usd),
-            "status": bk.status,
-        }
-        for bk in w.bookings
-    ]
-    provider_messages = [
-        {
-            "id": pm.id,
-            "providerCode": pm.provider.code if pm.provider else "",
-            "providerName": pm.provider.name if pm.provider else "Provider",
-            "category": pm.provider.category if pm.provider else "provider",
-            "sender": pm.sender_role,
-            "body": pm.body,
-            "sentAt": pm.created_at.strftime("%Y-%m-%d %H:%M") if pm.created_at else "",
-        }
-        for pm in w.provider_messages
-    ]
     return {
         "name": user.name,
         "email": user.email,
@@ -637,11 +499,82 @@ def serialize_couple_workspace(user):
         "rsvpOpen": bool(w.rsvp_open),
         "chatCountToday": int(user.chat_count_today),
         "dailyAiLimit": DAILY_AI_LIMIT,
-        "savedVenues": saved_dir_codes,
-        "savedVenueDetails": saved_venue_details,
-        "customVenues": custom_venues,
-        "guests": guests,
-        "budget": budget,
-        "bookings": bookings,
-        "providerMessages": provider_messages,
+        "savedVenues": [sv.venue_code for sv in w.saved_venues if sv.source == "directory" and sv.venue_code],
+        "savedVenueDetails": [
+            {
+                "id": sv.id,
+                "source": sv.source,
+                "venueCode": sv.venue_code or "",
+                "name": sv.name,
+                "town": sv.town,
+                "notes": sv.notes,
+                "status": sv.status,
+                "rating": sv.rating,
+            }
+            for sv in w.saved_venues
+        ],
+        "customVenues": [
+            {
+                "id": f"cv_{sv.id}",
+                "dbId": sv.id,
+                "name": sv.name,
+                "town": sv.town,
+                "lat": float(sv.lat) if sv.lat is not None else None,
+                "lon": float(sv.lon) if sv.lon is not None else None,
+                "notes": sv.notes,
+                "status": sv.status,
+                "rating": sv.rating,
+            }
+            for sv in w.saved_venues
+            if sv.source == "custom"
+        ],
+        "guests": [
+            {
+                "id": g_row.id,
+                "name": g_row.name,
+                "phone": g_row.phone,
+                "status": g_row.rsvp_status,
+                "plus": g_row.plus_ones,
+                "diet": g_row.dietary_notes,
+            }
+            for g_row in w.guests
+        ],
+        "budget": [
+            {
+                "id": b.id,
+                "cat": b.category,
+                "item": b.title,
+                "est": float(b.estimated_usd),
+                "act": float(b.actual_usd),
+                "stage": b.payment_status,
+            }
+            for b in w.budget_items
+        ],
+        "bookings": [
+            {
+                "id": bk.id,
+                "kind": bk.booking_kind,
+                "venueId": bk.venue_code,
+                "providerCode": bk.provider.code if bk.provider else (bk.venue_code or ""),
+                "isCustomProvider": bool(bk.booking_kind == "service" and bk.provider_id is None and not bk.venue_code),
+                "type": bk.request_type,
+                "name": bk.target_name,
+                "date": bk.event_date,
+                "usd": float(bk.budget_estimate_usd),
+                "status": bk.status,
+            }
+            for bk in w.bookings
+        ],
+        "providerMessages": [
+            {
+                "id": pm.id,
+                "providerCode": pm.provider.code if pm.provider else "",
+                "providerName": pm.provider.name if pm.provider else "Provider",
+                "category": pm.provider.category if pm.provider else "provider",
+                "sender": pm.sender_role,
+                "body": pm.body,
+                "sentAt": pm.created_at.strftime("%Y-%m-%d %H:%M") if pm.created_at else "",
+            }
+            for pm in w.provider_messages
+        ],
     }

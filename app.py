@@ -3,14 +3,10 @@
 
 Modular Flask application registering 5 domain Blueprints:
   - public   (/, /map, /venues, /services, /api/*)
-  - auth     (/auth, /register, /signup, /login, /profile*, /auth/google*, /logout, /preferences/currency)
+  - auth     (/auth, /register, /signup, /login, /profile*, /auth/google*, /logout, /preferences/*)
   - planning (/dashboard, /wedding/*, /shortlist/*, /guests/*, /rsvp/<token>, /budget/*)
   - bookings (/bookings/*, /messages/provider)
   - chat     (/chat)
-
-Compatible out of the box with:
-  - Render Web Service (gunicorn app:app) + Render PostgreSQL (DATABASE_URL)
-  - Local development (flask run / python app.py) with SQLite fallback (app.db)
 """
 from datetime import date, timedelta
 import os
@@ -19,7 +15,7 @@ from dotenv import load_dotenv
 
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
-from flask import Flask, flash, g, jsonify, redirect, render_template, request, session, url_for
+from flask import Flask, flash, g, redirect, render_template, request, session, url_for
 from jinja2 import select_autoescape
 from sqlalchemy import inspect, text
 
@@ -32,6 +28,7 @@ from helpers import (
     get_guest_ai_used_today,
     get_guest_daily_ai_limit,
     init_oauth,
+    json_err,
     limiter,
     wants_json,
 )
@@ -48,8 +45,7 @@ def database_uri():
         if url.startswith("postgresql://"):
             url = url.replace("postgresql://", "postgresql+psycopg2://", 1)
         return url
-    db_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "app.db")
-    return "sqlite:///" + db_path
+    return "sqlite:///" + os.path.join(os.path.dirname(os.path.abspath(__file__)), "app.db")
 
 
 def _ensure_user_columns():
@@ -65,6 +61,12 @@ def _ensure_user_columns():
             conn.execute(text("ALTER TABLE users ADD COLUMN is_admin BOOLEAN NOT NULL DEFAULT FALSE"))
 
 
+def _render_error(code, title, msg):
+    if wants_json():
+        return json_err(str(msg), code)
+    return render_template("404.html", status_code=code, error_title=title, error_message=str(msg)), code
+
+
 def create_app(test_config=None):
     flask_app = Flask(__name__)
     flask_app.jinja_env.autoescape = select_autoescape(["html", "htm", "xml", "j2"])
@@ -74,18 +76,16 @@ def create_app(test_config=None):
         raise RuntimeError("SECRET_KEY must be configured in production environment variables.")
     flask_app.secret_key = env_secret or "dev-only-local-3a2belkon-secret"
 
-    # Secure session cookie settings (OWASP A02)
-    flask_app.config["SESSION_COOKIE_HTTPONLY"] = True
-    flask_app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-    flask_app.config["SESSION_COOKIE_SECURE"] = bool(os.environ.get("RENDER"))
-    flask_app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=12)
-
-    flask_app.config["SQLALCHEMY_DATABASE_URI"] = database_uri()
-    flask_app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
-    flask_app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
-        "pool_pre_ping": True,
-        "pool_recycle": 280,
-    }
+    flask_app.config.update(
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=bool(os.environ.get("RENDER")),
+        PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
+        SEND_FILE_MAX_AGE_DEFAULT=timedelta(days=7),
+        SQLALCHEMY_DATABASE_URI=database_uri(),
+        SQLALCHEMY_TRACK_MODIFICATIONS=False,
+        SQLALCHEMY_ENGINE_OPTIONS={"pool_pre_ping": True, "pool_recycle": 280},
+    )
 
     if test_config:
         flask_app.config.update(test_config)
@@ -115,14 +115,10 @@ def create_app(test_config=None):
             return None
 
         if not user.is_active:
-            flask_app.logger.warning(
-                "SECURITY 403 deactivated account blocked user_id=%s path=%s",
-                user.id,
-                request.path,
-            )
+            flask_app.logger.warning("SECURITY 403 deactivated account blocked user_id=%s path=%s", user.id, request.path)
             session.clear()
             if wants_json():
-                return jsonify({"ok": False, "error": "This account has been deactivated."}), 403
+                return json_err("This account has been deactivated.", 403)
             flash("This account has been deactivated.")
             return redirect(url_for("auth.auth_page"))
 
@@ -131,7 +127,7 @@ def create_app(test_config=None):
 
     @flask_app.after_request
     def apply_security_headers(response):
-        """Apply Cache-Control, CSP, nosniff, frame protection, and HSTS headers (OWASP A04/A05)."""
+        """Apply Cache-Control, CSP, nosniff, frame protection, Permissions-Policy, and HSTS."""
         if response.mimetype == "text/html":
             response.headers["Cache-Control"] = "no-store"
 
@@ -153,12 +149,10 @@ def create_app(test_config=None):
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault("Permissions-Policy", "camera=(), geolocation=(), microphone=()")
 
         if os.environ.get("RENDER") or request.is_secure:
-            response.headers.setdefault(
-                "Strict-Transport-Security",
-                "max-age=31536000; includeSubDomains",
-            )
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         return response
 
     @flask_app.context_processor
@@ -168,12 +162,10 @@ def create_app(test_config=None):
         today = date.today()
         if user and user.wedding:
             ai_used = int(user.chat_count_today or 0) if user.chat_quota_date == today else 0
-            ai_limit = DAILY_AI_LIMIT
-            ai_is_guest = False
+            ai_limit, ai_is_guest = DAILY_AI_LIMIT, False
         else:
             ai_used = get_guest_ai_used_today(today)
-            ai_limit = get_guest_daily_ai_limit()
-            ai_is_guest = True
+            ai_limit, ai_is_guest = get_guest_daily_ai_limit(), True
         return {
             "current_user": user,
             "csrf_token": get_csrf_token(),
@@ -189,39 +181,27 @@ def create_app(test_config=None):
     def handle_forbidden(err):
         msg = getattr(err, "description", None) or "You do not have permission to perform this action."
         flask_app.logger.warning("SECURITY 403 Forbidden path=%s ip=%s", request.path, request.remote_addr)
-        if wants_json():
-            return jsonify({"ok": False, "error": str(msg)}), 403
-        return render_template("404.html", status_code=403, error_title="Access Denied", error_message=str(msg)), 403
+        return _render_error(403, "Access Denied", msg)
 
     @flask_app.errorhandler(404)
     def handle_not_found(_err):
         if wants_json():
-            return jsonify({"ok": False, "error": "The requested resource was not found."}), 404
-        return render_template(
-            "404.html",
-            status_code=404,
-            error_title="Page Not Found",
-            error_message="We could not find that page on 3a2belkon.",
-        ), 404
+            return json_err("The requested resource was not found.", 404)
+        return _render_error(404, "Page Not Found", "We could not find that page on 3a2belkon.")
 
     @flask_app.errorhandler(429)
     def handle_rate_limit(_err):
         flask_app.logger.warning("SECURITY 429 Rate limit exceeded path=%s ip=%s", request.path, request.remote_addr)
         if wants_json():
-            return jsonify({"ok": False, "error": "Too many requests. Please wait a moment and try again."}), 429
-        return render_template(
-            "404.html",
-            status_code=429,
-            error_title="Too Many Requests",
-            error_message="Please wait a moment before trying again.",
-        ), 429
+            return json_err("Too many requests. Please wait a moment and try again.", 429)
+        return _render_error(429, "Too Many Requests", "Please wait a moment before trying again.")
 
     @flask_app.errorhandler(500)
     def handle_server_error(err):
         db.session.rollback()
         flask_app.logger.error("ERROR 500 on path=%s: %s", request.path, type(err).__name__)
         if wants_json():
-            return jsonify({"ok": False, "error": "An unexpected server error occurred. Please try again."}), 500
+            return json_err("An unexpected server error occurred. Please try again.", 500)
         return render_template("500.html"), 500
 
     if not os.environ.get("SKIP_STARTUP_SEED") and not flask_app.config.get("TESTING"):
