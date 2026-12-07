@@ -928,3 +928,40 @@ span.lx-img-traiteur, span.lx-img-photographer, span.lx-img-zaffe {
 
   .ink-sketch { mix-blend-mode: normal; }
 }
+
+/* keep button text readable on hover (style.css a:hover would turn it dark) */
+.lx-btn-dark:hover,
+.lx-btn-rose:hover { color: var(--lx-blush); }
+.lx-btn-blush:hover { color: var(--lx-rose); }
+.lx-search .lx-btn-blush:hover { color: var(--lx-blush); }  /* keeps the Search button readable */
+
+/* centre the "Create your free account" paragraph */
+.lx-center { text-align: center; max-width: none; margin-inline: auto; }
+
+/* buttons float up slightly on hover */
+.lx-btn {
+  transition: background .2s ease, color .2s ease, transform .2s ease, box-shadow .2s ease;
+}
+.lx-btn:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 18px rgba(60, 36, 38, 0.22);
+}
+.lx-btn:active {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(60, 36, 38, 0.18);
+}
+
+/* respect people who turn animations off */
+@media (prefers-reduced-motion: reduce) {
+  .lx-btn, .lx-btn:hover, .lx-btn:active { transition: none; transform: none; }
+}
+
+/* solid burgundy footer, no pattern */
+.lx-footer {
+  background-color: #5A1626;
+  background-image: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  body::before { background-blend-mode: normal; opacity: 0.35; }
+}

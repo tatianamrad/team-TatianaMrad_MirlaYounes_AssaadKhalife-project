@@ -74,12 +74,10 @@
       <p class="lx-drawer-label">Explore</p>
       <ul class="lx-drawer-list">
         {% block nav_items %}
-        <li><a href="{{ url_for('public.home') }}">Home</a></li>
-        <li><a href="{{ url_for('public.venues_directory') }}">Venues</a></li>
-        <li><a href="{{ url_for('public.venues_map') }}">Venue map &amp; availability</a></li>
-        <li><a href="{{ url_for('public.services_directory', category='traiteur') }}">Traiteurs</a></li>
-        <li><a href="{{ url_for('public.services_directory', category='photographer') }}">Photographers</a></li>
-        <li><a href="{{ url_for('public.services_directory', category='zaffe') }}">Zaffe &amp; Dabke troupes</a></li>
+        <li><a href="{{ url_for('public.home') }}" class="nav-btn">Home</a></li>
+        <li><a href="{{ url_for('public.venues_directory') }}" class="nav-btn">Browse Venues</a></li>
+        <li><a href="{{ url_for('public.services_directory') }}" class="nav-btn">Vendors</a></li>
+        <li><a href="{{ url_for('planning.couple_dashboard') }}" class="nav-btn">Planning Dashboard</a></li>
         {% endblock %}
       </ul>
 
