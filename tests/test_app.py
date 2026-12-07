@@ -872,7 +872,13 @@ def test_multi_layer_escaping_and_bundle_hygiene(client, monkeypatch):
     assert "[Phish](https://evil.example)" not in reply
     assert "<script>" not in reply and "</script>" not in reply
 
-    # 4. Removed legacy render-blocking CSS/JS files and @import rules
+    # 4. Removed legacy render-blocking CSS/JS files, @import rules, and invalid Geoapify v2 categories
+    import api_client
+
+    for cat_str in api_client.VENUE_CATEGORY_MAP.values():
+        assert "leisure.beach_resort" not in cat_str
+    assert "beach.beach_resort" in api_client.VENUE_CATEGORY_MAP["hotels"]
+    assert "beach.beach_resort" in api_client.VENUE_CATEGORY_MAP["all"]
     assert not os.path.exists(os.path.join(REPO_DIR, "static", "style.css"))
     assert not os.path.exists(os.path.join(REPO_DIR, "static", "js", "home.js"))
     for css_path in glob.glob(os.path.join(REPO_DIR, "static", "**", "*.css"), recursive=True):

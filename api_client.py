@@ -15,11 +15,11 @@ OSM_HEADERS = {"User-Agent": "3a2belkon-GIN446-WeddingPlanner/1.0"}
 OSM_SEARCH_URL = "https://nominatim.openstreetmap.org/search"
 
 VENUE_CATEGORY_MAP = {
-    "hotels": "accommodation.hotel,leisure.beach_resort,accommodation.guest_house",
+    "hotels": "accommodation.hotel,beach.beach_resort,accommodation.guest_house",
     "halls": "activity.events_venue,activity.community_center",
     "restaurants": "catering.restaurant",
     "all": (
-        "accommodation.hotel,leisure.beach_resort,accommodation.guest_house,"
+        "accommodation.hotel,beach.beach_resort,accommodation.guest_house,"
         "activity.events_venue,activity.community_center,catering.restaurant"
     ),
 }
