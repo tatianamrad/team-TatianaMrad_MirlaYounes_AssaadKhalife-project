@@ -289,8 +289,10 @@
         if (match[1] !== undefined && match[2] !== undefined) {
           nodes.push(buildChatLinkNode(match[2], match[1]));
         } else if (match[3] !== undefined) {
+          // Read what is inside the bold too, so "**[Château Rweiss](/map?venue=v1)**"
+          // becomes a bold clickable link instead of showing the raw [..](..) code.
           const strong = document.createElement("strong");
-          strong.textContent = match[3];
+          strong.append(...parseChatLineNodes(match[3]));
           nodes.push(strong);
         } else if (match[4] !== undefined) {
           const prev = startIdx > 0 ? line[startIdx - 1] : "";
@@ -298,7 +300,7 @@
             nodes.push(document.createTextNode(fullMatch));
           } else {
             const em = document.createElement("em");
-            em.textContent = match[4];
+            em.append(...parseChatLineNodes(match[4]));   // links inside italics work too
             nodes.push(em);
           }
         } else if (match[5] !== undefined) {
