@@ -190,7 +190,7 @@ body.map-viewport-body { height: 100vh; overflow: clip; display: flex; flex-dire
   left: 50%;
   transform: translateX(-50%);
   z-index: 22;
-  background: var(--lx-rose);
+  background: var(--btn-rose-bg);   /* same rose as other buttons: white text 5.15:1 in both modes */
   color: #FFFFFF;
   border: 1px solid var(--lx-rose);
   border-radius: 999px;

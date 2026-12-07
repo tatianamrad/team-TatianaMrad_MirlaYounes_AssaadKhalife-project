@@ -13,6 +13,8 @@
   --lx-ivory: #FFFBF8;
   --lx-gold: #C9A45C;
   --lx-gold-deep: #8F6C33;
+  --lx-rose-text: #8A4A52;   /* rose for small text on blush: 5.6:1 */
+  --lx-caps-ink: #7A5A28;    /* gold for small caps labels: passes 4.5:1 on ivory and blush */
   --lx-sage: #9DA68E;
   --lx-ink: #3E302E;
   --lx-stone: #85706C;
@@ -64,7 +66,7 @@
   --btn-dark-border: transparent;
   --btn-rose-bg: var(--lx-rose);
   --btn-rose-hover: var(--lx-cocoa);
-  --btn-rose-ink: var(--lx-blush);
+  --btn-rose-ink: #FFFFFF;   /* was blush #F7E9E6: only 4.36:1 on rose, WAVE flagged it */
   --btn-blush-hover: #FFFFFF;
   --search-bg: rgba(255, 251, 248, 0.96);
   --search-border: transparent;
@@ -271,7 +273,7 @@ button:disabled, .btn-cedar[disabled], .lx-btn[disabled] { opacity: 0.5; cursor:
 .lx-btn-dark:hover { background: var(--btn-dark-hover); border-color: var(--btn-dark-border); color: var(--btn-dark-ink); }
 .lx-btn-rose { background: var(--btn-rose-bg); color: var(--btn-rose-ink); }
 .lx-btn-rose:hover { background: var(--btn-rose-hover); color: #FFFFFF; }
-.lx-btn-blush { background: var(--lx-blush); color: var(--lx-rose); }
+.lx-btn-blush { background: var(--lx-blush); color: var(--lx-rose-text); }   /* deeper rose in light mode: 5.6:1 on blush (was 4.35) */
 .lx-btn-blush:hover { background: var(--btn-blush-hover); }
 .lx-link-btn { color: var(--lx-rose); font-weight: 600; text-decoration: none; border-bottom: 1px solid var(--lx-gold); }
 .lx-link-light { color: #F7E9E6; text-decoration: underline; text-underline-offset: 4px; font-weight: 500; }
@@ -297,7 +299,7 @@ button:disabled, .btn-cedar[disabled], .lx-btn[disabled] { opacity: 0.5; cursor:
 .curr-btn:hover { background: var(--lx-petal); color: var(--lx-ink); }
 .curr-btn.active { background: var(--paper); border-color: var(--lx-gold); color: var(--lx-ink); box-shadow: var(--shadow-sm); }
 
-.spaced-caps { display: block; font-family: var(--serif); text-transform: uppercase; letter-spacing: 0.22em; font-size: 0.68rem; color: var(--brass); margin-bottom: 4px; }
+.spaced-caps { display: block; font-family: var(--serif); text-transform: uppercase; letter-spacing: 0.22em; font-size: 0.68rem; color: var(--lx-caps-ink); margin-bottom: 4px; }
 .pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; white-space: nowrap; }
 .pill-green { background: var(--open-bg); color: var(--open-ink); }
 .pill-red { background: var(--booked-bg); color: var(--booked-ink); }
@@ -342,7 +344,7 @@ button:disabled, .btn-cedar[disabled], .lx-btn[disabled] { opacity: 0.5; cursor:
   border-radius: 50%;
   background: var(--lx-blush);
   border: 1px solid var(--lx-gold);
-  color: var(--lx-rose);
+  color: var(--lx-rose-text);   /* deeper rose in light mode: 5.6:1 on blush (was 4.35) */
   font: 600 0.85rem var(--lx-sans);
   letter-spacing: 0.05em;
 }
@@ -481,7 +483,7 @@ button:disabled, .btn-cedar[disabled], .lx-btn[disabled] { opacity: 0.5; cursor:
   cursor: pointer;
   box-shadow: none;
 }
-.lx-search .lx-btn-blush { background: var(--lx-rose); color: var(--lx-blush); }
+.lx-search .lx-btn-blush { background: var(--btn-rose-bg); color: #FFFFFF; }   /* white on button rose: 5.15:1 in both modes (blush text was 4.35) */
 .lx-hero-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 18px; }
 
 .lx-section { padding: clamp(48px, 7vw, 96px) clamp(16px, 5vw, 64px); }
@@ -692,7 +694,7 @@ body.map-viewport-body .concierge-drawer { bottom: 88px; }
   :root:not([data-theme="light"]):not(:has(> head > meta[name="color-scheme"][content="light"])) {
     color-scheme: dark;
     --white: #251D1D; --lx-ivory: #181313; --lx-blush: #2B2021; --lx-petal: #3B292B;
-    --lx-rose: #D58E95; --lx-cocoa: #F3E5E2; --lx-gold: #DFBD78; --lx-gold-deep: #E5C687;
+    --lx-rose: #D58E95; --lx-cocoa: #F3E5E2; --lx-gold: #DFBD78; --lx-gold-deep: #E5C687; --lx-rose-text: #D58E95; --lx-caps-ink: #DFBD78;
     --lx-ink: #F6ECE9; --lx-stone: #C7B2AD; --lx-line: #3F2F2E;
     --ink: #F6ECE9; --ink-soft: #DFCCC7; --muted: #C7B2AD; --line: #3F2F2E; --line-strong: #57403E;
     --paper: #251D1D; --paper-warm: #1E1717; --cedar: #B86B73; --cedar-dark: #8D4B52; --cedar-tint: #2F2123;
@@ -717,7 +719,7 @@ body.map-viewport-body .concierge-drawer { bottom: 88px; }
 :root:has(> head > meta[name="color-scheme"][content="dark"]) {
   color-scheme: dark;
   --white: #251D1D; --lx-ivory: #181313; --lx-blush: #2B2021; --lx-petal: #3B292B;
-  --lx-rose: #D58E95; --lx-cocoa: #F3E5E2; --lx-gold: #DFBD78; --lx-gold-deep: #E5C687;
+  --lx-rose: #D58E95; --lx-cocoa: #F3E5E2; --lx-gold: #DFBD78; --lx-gold-deep: #E5C687; --lx-rose-text: #D58E95; --lx-caps-ink: #DFBD78;
   --lx-ink: #F6ECE9; --lx-stone: #C7B2AD; --lx-line: #3F2F2E;
   --ink: #F6ECE9; --ink-soft: #DFCCC7; --muted: #C7B2AD; --line: #3F2F2E; --line-strong: #57403E;
   --paper: #251D1D; --paper-warm: #1E1717; --cedar: #B86B73; --cedar-dark: #8D4B52; --cedar-tint: #2F2123;

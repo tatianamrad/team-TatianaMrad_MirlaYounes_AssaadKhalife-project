@@ -4,7 +4,7 @@
 .dash-banner p { margin: 0; }
 .dash-banner .spaced-caps { font-size: 0.66rem; }
 .dash-banner .preset-tag { padding: 8px 14px; }
-.dash-banner .ai-btn { background: var(--brass); color: #FFFFFF; border-color: var(--brass); }
+.dash-banner .ai-btn { background: #8F6C33; color: #FFFFFF; border-color: #8F6C33; }   /* deep gold: white text 4.8:1 (was 2.35) */
 
 .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
 .kpi-card { background: var(--paper); border: 1px solid var(--line-strong); border-radius: 6px; padding: 18px 20px; box-shadow: var(--shadow-soft); }
