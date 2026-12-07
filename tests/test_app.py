@@ -755,7 +755,8 @@ def test_all_local_raster_images_use_webp_and_db_migrates_legacy_paths(app_insta
     with app_instance.app_context():
         seed_database()
         v1_reseeded = VenueCatalog.query.filter_by(code="v1").first()
-        assert v1_reseeded.sketch_path == "/static/assets/hero_lebanese_estate.webp"
+        # the startup migration now moves Château Rweiss onto its own photo
+        assert v1_reseeded.sketch_path == "/static/assets/venues/chateau-rweiss.webp"
 
 
 def test_site_wide_ai_concierge_and_tamper_resistant_guest_quota(app_instance):

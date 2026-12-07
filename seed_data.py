@@ -51,7 +51,7 @@ VENUES_SEED = [
         "capacity_label": "250 – 750 guests",
         "usd": 9500,
         "next_open": "Aug 14, 2027",
-        "sketch_path": "/static/assets/hero_lebanese_estate.webp",
+        "sketch_path": "/static/assets/venues/chateau-rweiss.webp",
         "providers": ["p1", "p2", "p5", "p6", "p9", "p10"],
         "booked": ["2027-07-10", "2027-07-17", "2027-07-24", "2027-08-07", "2027-08-21", "2027-09-04", "2027-09-11"],
     },
@@ -64,7 +64,7 @@ VENUES_SEED = [
         "capacity_label": "200 – 600 guests",
         "usd": 8800,
         "next_open": "Aug 21, 2027",
-        "sketch_path": "/static/assets/byblos_coastal_terrace.webp",
+        "sketch_path": "/static/assets/venues/orizon-byblos.webp",
         "providers": ["p1", "p3", "p5", "p7", "p9", "p12"],
         "booked": ["2027-07-03", "2027-07-17", "2027-08-14", "2027-08-28", "2027-09-11", "2027-09-25"],
     },
@@ -103,7 +103,7 @@ VENUES_SEED = [
         "capacity_label": "220 – 650 guests",
         "usd": 8200,
         "next_open": "Aug 07, 2027",
-        "sketch_path": "/static/assets/mount_lebanon_cedars.webp",
+        "sketch_path": "/static/assets/venues/domaine-haut-metn.webp",
         "providers": ["p1", "p4", "p5", "p8", "p10", "p12"],
         "booked": ["2027-07-10", "2027-08-14", "2027-09-04"],
     },
@@ -179,9 +179,15 @@ def seed_database():
         for vdata in VENUES_SEED:
             if vdata["code"] in existing_venues:
                 existing_v = existing_venues[vdata["code"]]
-                if (
-                    existing_v.sketch_path != vdata["sketch_path"]
-                    and str(existing_v.sketch_path or "").lower().endswith((".jpg", ".jpeg", ".png"))
+                # Update the photo when the seed has a newer one: old .jpg/.png paths, or one of
+                # the 4 shared stand-in photos that several venues used before they had their own.
+                shared_photos = {
+                    "/static/assets/hero_lebanese_estate.webp", "/static/assets/byblos_coastal_terrace.webp",
+                    "/static/assets/mount_lebanon_cedars.webp", "/static/assets/beirut_heritage_palace.webp",
+                }
+                old_path = str(existing_v.sketch_path or "")
+                if existing_v.sketch_path != vdata["sketch_path"] and (
+                    old_path.lower().endswith((".jpg", ".jpeg", ".png")) or old_path in shared_photos
                 ):
                     existing_v.sketch_path = vdata["sketch_path"]
             else:

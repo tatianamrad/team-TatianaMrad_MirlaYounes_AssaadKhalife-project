@@ -432,6 +432,31 @@
     app.filteredVenues = (app.filteredVenues || []).map(fv => byVenueId.get(fv.id) || fv);
   }
 
+  // Photos of places found online (static/assets/venues/). OpenStreetMap gives some names in
+  // English and some in Arabic, so each photo lists the words that identify the place in both.
+  const LIVE_PLACE_PHOTOS = [
+    [["ahiram"], "ahiram-hotel-byblos"],
+    [["aleph"], "aleph-hotel-byblos"],
+    [["beach village"], "byblos-beach-village"],
+    [["comfort"], "byblos-comfort-hotel"],
+    [["byblos inn"], "byblos-inn"],
+    [["byblos sud"], "byblos-sud-village"],
+    [["sur mer"], "byblos-sur-mer"],
+    [["canari", "كناري"], "canari-de-byblos"],
+    [["douma", "دوما"], "douma-hotel"],
+    [["grand gabriel"], "hotel-grand-gabriel"],
+    [["jounieh suites"], "jounieh-suites"],
+    [["phoenicia", "فينيسيا"], "phoenicia-hotel-beirut"],
+    [["portemilio"], "portemilio-hotel"],
+    [["president"], "president-hotel-jounieh"],
+    [["saint george", "st george", "سان جورج"], "saint-george-hotel-beirut"]
+  ];
+  function photoForLivePlace(name) {
+    const n = String(name || "").toLowerCase();
+    const hit = LIVE_PLACE_PHOTOS.find(([words]) => words.some(w => n.includes(w)));
+    return hit ? `/static/assets/venues/${hit[1]}.webp` : "/static/assets/hero_lebanese_estate.webp";
+  }
+
   function getFilteredLiveVenues() {
     const tokens = app.parsedDomainTokens || [];
     if (tokens.some(t => ["Traiteur", "Photographer", "Zaffe", "Capacity", "Max Price", "Open Date", "Setting"].includes(t.kind))) {
@@ -456,7 +481,7 @@
         nextOpen: "Not on 3a2belkon yet",
         lat: p.lat,
         lon: p.lon,
-        sketch: "/static/assets/hero_lebanese_estate.webp",
+        sketch: photoForLivePlace(p.name),
         providers: [],
         booked: [],
         isPrivateCustom: false,
