@@ -178,7 +178,7 @@ class VenueCatalog(db.Model):
     next_open_label = db.Column(db.String(60), nullable=False, default="Aug 14, 2027")
     lat = db.Column(db.Float, nullable=True)
     lon = db.Column(db.Float, nullable=True)
-    api_place_id = db.Column(db.String(120), nullable=True)
+    api_place_id = db.Column(db.Text, nullable=True)
     sketch_path = db.Column(db.String(255), nullable=False)
 
     provider_links = db.relationship(
@@ -310,4 +310,18 @@ class AppSetting(db.Model):
 
     key = db.Column(db.String(80), primary_key=True)
     value = db.Column(db.Text, nullable=False, default="")
+
+
+class GuestAiUsage(db.Model):
+    """Server-side daily AI prompt counter for unauthenticated visitors (HMAC-hashed IP & session keys)."""
+    __tablename__ = "guest_ai_usage"
+
+    id = db.Column(db.Integer, primary_key=True)
+    visitor_key = db.Column(db.String(64), nullable=False, index=True)
+    quota_date = db.Column(db.Date, nullable=False, index=True)
+    chat_count = db.Column(db.Integer, nullable=False, default=0)
+
+    __table_args__ = (
+        db.UniqueConstraint("visitor_key", "quota_date", name="uq_guest_ai_visitor_day"),
+    )
 

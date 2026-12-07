@@ -51,7 +51,7 @@ VENUES_SEED = [
         "capacity_label": "250 – 750 guests",
         "usd": 9500,
         "next_open": "Aug 14, 2027",
-        "sketch_path": "/static/assets/hero_lebanese_estate.jpg",
+        "sketch_path": "/static/assets/hero_lebanese_estate.webp",
         "providers": ["p1", "p2", "p5", "p6", "p9", "p10"],
         "booked": ["2027-07-10", "2027-07-17", "2027-07-24", "2027-08-07", "2027-08-21", "2027-09-04", "2027-09-11"],
     },
@@ -64,7 +64,7 @@ VENUES_SEED = [
         "capacity_label": "200 – 600 guests",
         "usd": 8800,
         "next_open": "Aug 21, 2027",
-        "sketch_path": "/static/assets/byblos_coastal_terrace.jpg",
+        "sketch_path": "/static/assets/byblos_coastal_terrace.webp",
         "providers": ["p1", "p3", "p5", "p7", "p9", "p12"],
         "booked": ["2027-07-03", "2027-07-17", "2027-08-14", "2027-08-28", "2027-09-11", "2027-09-25"],
     },
@@ -77,7 +77,7 @@ VENUES_SEED = [
         "capacity_label": "180 – 500 guests",
         "usd": 7900,
         "next_open": "Jul 31, 2027",
-        "sketch_path": "/static/assets/mount_lebanon_cedars.jpg",
+        "sketch_path": "/static/assets/mount_lebanon_cedars.webp",
         "providers": ["p2", "p4", "p7", "p8", "p11", "p12"],
         "booked": ["2027-07-10", "2027-07-24", "2027-08-07", "2027-08-14", "2027-09-18"],
     },
@@ -90,7 +90,7 @@ VENUES_SEED = [
         "capacity_label": "150 – 420 guests",
         "usd": 12000,
         "next_open": "Sep 04, 2027",
-        "sketch_path": "/static/assets/beirut_heritage_palace.jpg",
+        "sketch_path": "/static/assets/beirut_heritage_palace.webp",
         "providers": ["p1", "p3", "p6", "p9", "p10"],
         "booked": ["2027-07-17", "2027-07-31", "2027-08-07", "2027-08-21", "2027-08-28", "2027-09-18"],
     },
@@ -103,7 +103,7 @@ VENUES_SEED = [
         "capacity_label": "220 – 650 guests",
         "usd": 8200,
         "next_open": "Aug 07, 2027",
-        "sketch_path": "/static/assets/mount_lebanon_cedars.jpg",
+        "sketch_path": "/static/assets/mount_lebanon_cedars.webp",
         "providers": ["p1", "p4", "p5", "p8", "p10", "p12"],
         "booked": ["2027-07-10", "2027-08-14", "2027-09-04"],
     },
@@ -116,7 +116,7 @@ VENUES_SEED = [
         "capacity_label": "140 – 360 guests",
         "usd": 7400,
         "next_open": "Jul 24, 2027",
-        "sketch_path": "/static/assets/byblos_coastal_terrace.jpg",
+        "sketch_path": "/static/assets/byblos_coastal_terrace.webp",
         "providers": ["p3", "p4", "p6", "p7", "p9", "p11"],
         "booked": ["2027-07-17", "2027-08-07", "2027-08-21", "2027-09-11"],
     },
@@ -177,7 +177,14 @@ def seed_database():
 
         existing_venues = {v.code: v for v in VenueCatalog.query.all()}
         for vdata in VENUES_SEED:
-            if vdata["code"] not in existing_venues:
+            if vdata["code"] in existing_venues:
+                existing_v = existing_venues[vdata["code"]]
+                if (
+                    existing_v.sketch_path != vdata["sketch_path"]
+                    and str(existing_v.sketch_path or "").lower().endswith((".jpg", ".jpeg", ".png"))
+                ):
+                    existing_v.sketch_path = vdata["sketch_path"]
+            else:
                 venue = VenueCatalog(
                     code=vdata["code"],
                     name=vdata["name"],

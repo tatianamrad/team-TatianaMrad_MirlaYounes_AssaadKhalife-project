@@ -1,19 +1,17 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en"{% if color_scheme_meta in ('light', 'dark') %} data-theme="{{ color_scheme_meta }}"{% endif %}>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="{{ color_scheme_meta or 'light dark' }}">
   <meta name="csrf-token" content="{{ csrf_token }}">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
   <title>{% block title %}3a2belkon · عقبالكن — Lebanese Wedding Planning{% endblock %}</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&amp;family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&amp;family=Jost:wght@400;500;600&amp;display=swap">
 
-  {% block base_stylesheet %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-  {% endblock %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
   {% block extra_css %}{% endblock %}
 </head>
@@ -40,7 +38,7 @@
 
       <div class="lx-header-right">
         {% block header_right %}
-        {% if request.endpoint != 'public.home' %}
+        {% if request.endpoint and request.endpoint not in ('public.home', 'auth.auth_page') %}
         <div class="currency-switch" role="group" aria-label="Display currency">
           <button type="button" class="curr-btn" data-curr="USD">$ USD</button>
           <button type="button" class="curr-btn" data-curr="LBP">LBP <bdi lang="ar">ل.ل.</bdi></button>
@@ -49,7 +47,7 @@
         <div class="header-auth-slot" id="headerAccountSlot">
           {% if signed_in %}
             {% set name_parts = current_user.wedding.couple_names.replace('&', ' ').replace('+', ' ').split() %}
-            <a href="{{ url_for('planning.couple_dashboard') }}" class="lx-account">
+            <a href="{{ url_for('planning.couple_dashboard') }}" class="lx-account" aria-label="{{ current_user.wedding.couple_names }} — Planning Dashboard">
               <span class="lx-avatar" aria-hidden="true">{{ ((name_parts[0][0] if name_parts else '3') ~ (name_parts[1][0] if name_parts|length > 1 else '')) | upper }}</span>
               <span class="lx-link-btn">{{ current_user.wedding.couple_names }}</span>
             </a>
@@ -68,6 +66,21 @@
     <div class="lx-drawer-head">
       <button type="button" class="lx-close-btn" id="lxCloseBtn" aria-label="Close menu">&times;</button>
       <span class="lx-logo-latin">3a2belkon</span>
+      <button type="button" class="lx-theme-btn" id="lxThemeToggle">
+        <span class="lx-when-dark">
+          <svg class="lx-theme-icon" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+          </svg>
+          <span><span class="sr-only">Switch to </span>Light<span class="sr-only"> theme</span></span>
+        </span>
+        <span class="lx-when-light">
+          <svg class="lx-theme-icon" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"></path>
+          </svg>
+          <span><span class="sr-only">Switch to </span>Dark<span class="sr-only"> theme</span></span>
+        </span>
+      </button>
     </div>
 
     <nav aria-label="Primary navigation">
@@ -81,14 +94,12 @@
         {% endblock %}
       </ul>
 
-      <p class="lx-drawer-label">Plan your wedding {% if not signed_in %}<span class="lx-lock-note">· free account</span>{% endif %}</p>
+      <p class="lx-drawer-label">Plan your wedding</p>
       <ul class="lx-drawer-list">
         {% for label, tab in [('Planning dashboard', ''), ('Venue shortlist', 'shortlist'), ('Guest list & RSVP', 'guests'), ('Budget (USD / LBP)', 'budget'), ('Venue & vendor bookings', 'bookings')] %}
           {% set target = '/dashboard' ~ ('?tab=' ~ tab if tab else '') %}
           <li>
-            <a href="{{ target if signed_in else url_for('auth.auth_page', mode='register', next=target) }}">
-              {{ label }}{% if not signed_in %} <span class="lx-lock" aria-label="Sign up needed">&#128274;</span>{% endif %}
-            </a>
+            <a href="{{ target }}">{{ label }}</a>
           </li>
         {% endfor %}
       </ul>
@@ -149,9 +160,50 @@
         <a href="{{ url_for('planning.couple_dashboard', tab='budget') }}">Budget</a>
       </div>
     </div>
-    <p class="lx-footer-legal">Dates and prices are confirmed directly with each venue and vendor. 3a2belkon takes no online payments.</p>
+    <p class="lx-footer-legal">Dates and prices are confirmed directly with each venue and vendor. <span class="lx-brand-name">3a2belkon</span> takes no online payments.</p>
     <p class="lx-footer-disclaimer">This website is created for educational purposes only, as part of the GIN446 — Web Programming course, School of Engineering, USEK.</p>
   </footer>
+  {% endblock %}
+
+  {% block ai_concierge %}
+  {% if request.endpoint in ('public.home', 'public.venues_map', 'public.venues_directory', 'public.services_directory', 'planning.couple_dashboard', 'auth.profile_page') %}
+  <button type="button" class="concierge-fab ready" id="aiFab" data-action="toggle-ai" aria-controls="aiDrawer" aria-expanded="false">Ask <span class="lx-brand-name">3a2belkon</span> AI</button>
+
+  <aside
+    class="concierge-drawer"
+    id="aiDrawer"
+    aria-labelledby="aiConciergeHeading"
+    data-ai-used="{{ ai_quota_used | default(0) }}"
+    data-ai-limit="{{ ai_quota_limit | default(5) }}"
+    data-ai-guest="{{ '1' if ai_is_guest | default(true) else '0' }}"
+  >
+    <header class="concierge-top">
+      <div>
+        <h2 class="concierge-title" id="aiConciergeHeading"><span class="lx-brand-name">3a2belkon</span> AI Concierge</h2>
+        <p id="aiQuota">{% if ai_is_guest | default(true) %}Guest Quota: {{ ai_quota_used | default(0) }}/{{ ai_quota_limit | default(5) }} prompts today{% else %}Daily Quota: {{ ai_quota_used | default(0) }}/{{ ai_quota_limit | default(15) }} prompts used{% endif %}</p>
+      </div>
+      <button type="button" data-action="toggle-ai" aria-label="Close AI concierge">&times;</button>
+    </header>
+    <div class="chat-log" id="aiLog" role="log" aria-live="polite">
+      <p class="bubble">Mabrouk! Ask about Lebanese venues, Raaboun deposits, USD vs LBP budgeting, or contracted Traiteurs, Photographers &amp; Zaffe troupes.</p>
+    </div>
+    <div class="concierge-presets">
+      <button type="button" class="preset-tag" data-action="ai-preset" data-prompt="How do Raaboun deposits work in Lebanon?">Raaboun?</button>
+      <button type="button" class="preset-tag" data-action="ai-preset" data-prompt="Should we pay vendors in USD or LBP?">USD vs LBP?</button>
+      <button type="button" class="preset-tag" data-action="ai-preset" data-prompt="Recommend coastal venues in Byblos or Batroun">Byblos &amp; Batroun?</button>
+    </div>
+    <p class="concierge-privacy" id="aiPrivacyNotice">Privacy notice: Do not enter guest names or phone numbers in AI prompts.</p>
+    <form method="post" action="{{ url_for('chat.ai_chat') }}" id="aiConciergeForm">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <fieldset class="form-fieldset-clean concierge-form-row">
+        <legend class="sr-only">Ask the AI wedding concierge</legend>
+        <label for="aiInput" class="sr-only">Question</label>
+        <input type="text" id="aiInput" name="prompt" maxlength="300" aria-describedby="aiPrivacyNotice" placeholder="Ask a wedding planning question..." required>
+        <button type="submit" class="btn-cedar">Ask</button>
+      </fieldset>
+    </form>
+  </aside>
+  {% endif %}
   {% endblock %}
 
   {% block toast %}

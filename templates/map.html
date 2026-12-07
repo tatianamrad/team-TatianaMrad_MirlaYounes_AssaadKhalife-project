@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}3a2belkon (عقْبَالْكُن) — Lebanese Wedding Venues Map{% endblock %}
-{% block body_attrs %} class="map-viewport-body"{% endblock %}
+{% block body_attrs %} class="map-viewport-body{{ ' list-open' if page_bootstrap is defined and page_bootstrap.get('initialView') == 'list' else '' }}"{% endblock %}
 {% block extra_css %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/map.css') }}">
 {% endblock %}
@@ -10,10 +10,10 @@
 {% endblock %}
 
 {% block nav_items %}
-  <li><a href="{{ url_for('public.home') }}" class="nav-btn">Home</a></li>
-  <li><a href="{{ url_for('public.venues_map') }}" class="nav-btn" id="navBrowseVenuesLink" aria-current="page">Browse Venues</a></li>
-  <li><a href="{{ url_for('public.services_directory') }}" class="nav-btn" id="navVendorsLink">Vendors</a></li>
-  <li><a href="{{ url_for('planning.couple_dashboard') }}" class="nav-btn">Planning Dashboard</a></li>
+  <li><a href="{{ url_for('public.home') }}">Home</a></li>
+  <li><a href="{{ url_for('public.venues_map') }}" id="navBrowseVenuesLink" aria-current="page">Browse Venues</a></li>
+  <li><a href="{{ url_for('public.services_directory') }}" id="navVendorsLink">Vendors</a></li>
+  <li><a href="{{ url_for('planning.couple_dashboard') }}">Planning Dashboard</a></li>
 {% endblock %}
 
 {% block main_wrap %}
@@ -66,9 +66,9 @@
 
   <main class="fullmap-stage" id="mainContent">
     <div class="slippy-tiles-layer" id="slippyTilesLayer" aria-hidden="true"></div>
-    <div class="map-s5 map-attribution">
+    <p class="map-s5 map-attribution">
       Map data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors &middot; Imagery &copy; Esri
-    </div>
+    </p>
 
     <div class="slippy-interact-surface" id="slippyInteractSurface" aria-label="Interactive Lebanon wedding venues map — drag to pan, scroll to zoom"></div>
 
@@ -78,8 +78,8 @@
     </div>
 
     <ul class="map-legend" aria-label="What the pin colours mean">
-      <li><span class="map-legend-dot map-legend-dot--ours" aria-hidden="true"></span>On 3a2belkon: calendar, vendors &amp; prices</li>
-      <li><span class="map-legend-dot map-legend-dot--online" aria-hidden="true"></span>Found online: not on 3a2belkon yet</li>
+      <li><span class="map-legend-dot map-legend-dot--ours" aria-hidden="true"></span>On <span class="lx-brand-name">3a2belkon</span>: calendar, vendors &amp; prices</li>
+      <li><span class="map-legend-dot map-legend-dot--online" aria-hidden="true"></span>Found online: not on <span class="lx-brand-name">3a2belkon</span> yet</li>
       {% if current_user and current_user.wedding %}
       <li><span class="map-legend-dot map-legend-dot--custom" aria-hidden="true"></span>Your own venues</li>
       {% endif %}
@@ -136,7 +136,7 @@
     <section class="map-s12 modal" role="dialog" aria-modal="true" aria-labelledby="authPopupTitle">
       <header class="modal-top">
         <div>
-          <span class="map-s6 spaced-caps">3a2belkon Account</span>
+          <span class="map-s6 spaced-caps"><span class="lx-brand-name">3a2belkon</span> Account</span>
           <h2 id="authPopupTitle" class="map-s13">Sign In to Continue</h2>
         </div>
         <button type="button" class="map-s14 btn-ghost" data-action="close-auth-popup" aria-label="Close sign in dialog">x</button>
@@ -147,16 +147,11 @@
           <button type="button" id="popTabRegisterBtn" role="tab" aria-selected="false" data-action="switch-popup-mode" data-mode="register" class="map-s18">Create Account</button>
         </div>
 
-        <div id="popAuthError" role="alert" class="map-s19" hidden></div>
+        <p id="popAuthError" role="alert" class="map-s19" hidden></p>
 
         <div id="popLoginPanel" class="map-s20">
           <a href="{{ url_for('auth.google_login', next='/map') }}" class="map-s21">
-            <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
-              <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
-              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
-              <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
-              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
-            </svg>
+            {% include "_google_icon.html" %}
             <span>Continue with Google</span>
           </a>
           <p class="map-s22">— or sign in with email —</p>
@@ -179,12 +174,7 @@
 
         <div id="popRegisterPanel" class="map-s25" hidden>
           <a href="{{ url_for('auth.google_login', next='/map') }}" class="map-s21">
-            <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
-              <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
-              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
-              <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
-              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
-            </svg>
+            {% include "_google_icon.html" %}
             <span>Sign up with Google</span>
           </a>
           <form id="popupRegisterForm" method="post" action="{{ url_for('auth.signup') }}" class="map-s23">
@@ -236,14 +226,14 @@
     <section class="modal" role="dialog" aria-modal="true" aria-labelledby="provChatTitle">
       <header class="modal-top">
         <div>
-          <span class="map-s6 spaced-caps">3a2belkon Messaging</span>
+          <span class="map-s6 spaced-caps"><span class="lx-brand-name">3a2belkon</span> Messaging</span>
           <h2 id="provChatTitle" class="map-s10">Message Provider</h2>
         </div>
         <button type="button" class="map-s14 btn-ghost" data-action="close-provider-chat" aria-label="Close provider messaging dialog">x</button>
       </header>
       <div class="map-s15 modal-body">
         <p class="map-s27">
-          All vendor inquiries, quotes, and terms are communicated inside 3a2belkon and saved to your private Dashboard.
+          All vendor inquiries, quotes, and terms are communicated inside <span class="lx-brand-name">3a2belkon</span> and saved to your private Dashboard.
         </p>
         <div id="provChatLog" role="log" aria-live="polite" class="map-s28"></div>
         <form id="providerChatForm" method="post" action="{{ url_for('bookings.send_provider_message') }}" class="map-s29">

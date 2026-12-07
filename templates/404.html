@@ -6,7 +6,7 @@
   <header class="lx-section-head">
     <p class="lx-eyebrow">Error {{ status_code or 404 }}</p>
     <h1>{{ error_title or 'Page Not Found' }}</h1>
-    <p>{{ error_message or 'We could not find that page on 3a2belkon.' }}</p>
+    <p>{{ error_message or 'We could not find that page on ' }}{% if not error_message %}<span class="lx-brand-name">3a2belkon</span>.{% endif %}</p>
   </header>
   <p class="lx-center">
     <a href="{{ url_for('public.home') }}" class="lx-btn lx-btn-rose">Return Home</a>

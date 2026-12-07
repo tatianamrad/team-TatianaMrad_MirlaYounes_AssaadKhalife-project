@@ -21,7 +21,7 @@
   {% with messages = get_flashed_messages() %}
     {% if messages %}
       {% for msg in messages %}
-        <div role="alert" class="profile-s1">{{ msg }}</div>
+        <p role="alert" class="profile-s1">{{ msg }}</p>
       {% endfor %}
     {% endif %}
   {% endwith %}
@@ -64,12 +64,13 @@
 
           <div class="profile-s10">
             <div class="field">
-              <label for="profWeddingDate">Celebration Date</label>
-              <input type="date" id="profWeddingDate" name="wedding_date" required>
+              <label for="profWeddingDate">Celebration Date <small>(leave blank if deciding)</small></label>
+              <input type="date" id="profWeddingDate" name="wedding_date">
             </div>
             <div class="field">
               <label for="profRegion">Preferred Region</label>
               <select id="profRegion" name="city">
+                <option value="All of Lebanon">All of Lebanon (deciding)</option>
                 <option value="Byblos">Byblos</option>
                 <option value="Keserwan">Keserwan</option>
                 <option value="Batroun">Batroun</option>
@@ -82,13 +83,13 @@
           <div class="profile-s11">
             <div class="field">
               <label for="profBudget">Target Total Budget</label>
-              <input type="number" id="profBudget" name="budget_total" min="500" step="500" required>
+              <input type="number" id="profBudget" name="budget_total" min="0" step="500">
             </div>
             <div class="field">
               <label for="profBudgetCurrency">Currency</label>
               <select id="profBudgetCurrency" name="currency">
                 <option value="USD">USD ($)</option>
-                <option value="LBP">LBP (<bdi lang="ar">ل.ل.</bdi>)</option>
+                <option value="LBP">LBP (&#x2068;ل.ل.&#x2069;)</option>
               </select>
             </div>
           </div>
@@ -105,15 +106,10 @@
         <h2 id="connectedHeading">Connected Sign-In</h2>
         <div class="connected-row">
           <div class="profile-s14">
-            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-              <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
-              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
-              <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
-              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
-            </svg>
+            {% include "_google_icon.html" %}
             <div>
               <strong class="profile-s15">Google Account</strong>
-              <div id="googleLinkSubtext" class="profile-s16"></div>
+              <p id="googleLinkSubtext" class="profile-s16"></p>
             </div>
           </div>
           <div id="googleLinkAction"></div>
