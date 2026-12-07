@@ -3,13 +3,6 @@
 {% block main_attrs %} class="dash-main"{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">{% endblock %}
 
-{% block nav_items %}
-  <li><a href="{{ url_for('public.home') }}">Home</a></li>
-  <li><a href="{{ url_for('public.venues_map') }}">Browse Venues</a></li>
-  <li><a href="{{ url_for('public.services_directory') }}">Vendors</a></li>
-  <li><a href="{{ url_for('planning.couple_dashboard') }}" aria-current="page">Planning Dashboard</a></li>
-{% endblock %}
-
 {% block content %}
   <header class="dash-banner">
     <div>

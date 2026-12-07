@@ -9,13 +9,6 @@
   <a href="#mainContent" class="skip-link">Skip to venue map</a>
 {% endblock %}
 
-{% block nav_items %}
-  <li><a href="{{ url_for('public.home') }}">Home</a></li>
-  <li><a href="{{ url_for('public.venues_map') }}" id="navBrowseVenuesLink" aria-current="page">Browse Venues</a></li>
-  <li><a href="{{ url_for('public.services_directory') }}" id="navVendorsLink">Vendors</a></li>
-  <li><a href="{{ url_for('planning.couple_dashboard') }}">Planning Dashboard</a></li>
-{% endblock %}
-
 {% block main_wrap %}
   <search class="map-filter-strip" aria-labelledby="mapFilterHeading">
     <h1 id="mapFilterHeading" class="sr-only">Lebanese Wedding Venue Filters</h1>
