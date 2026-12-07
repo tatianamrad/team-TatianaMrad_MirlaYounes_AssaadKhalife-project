@@ -457,6 +457,19 @@
     return hit ? `/static/assets/venues/${hit[1]}.webp` : "/static/assets/hero_lebanese_estate.webp";
   }
 
+  // OpenStreetMap sometimes lists the same place twice ("Grand Gabriel Hotel" and
+  // "Hôtel Grand Gabriel"). This key ignores accents, capitals, the word hotel/hôtel/فندق
+  // and word order, so both spellings give the same key and only the first is kept.
+  function placeKey(name) {
+    return String(name || "")
+      .toLowerCase()
+      .normalize("NFD").replace(/[̀-ͯ]/g, "")      // "hôtel" -> "hotel"
+      .split(/[^a-z0-9؀-ۿ]+/)                       // split into words (Latin + Arabic)
+      .filter(w => w && !["hotel", "the", "فندق"].includes(w))
+      .sort()
+      .join(" ");
+  }
+
   function getFilteredLiveVenues() {
     const tokens = app.parsedDomainTokens || [];
     if (tokens.some(t => ["Traiteur", "Photographer", "Zaffe", "Capacity", "Max Price", "Open Date", "Setting"].includes(t.kind))) {
@@ -470,6 +483,7 @@
 
     return (mapView.livePlaces || [])
       .filter(p => p && p.name && !catalogNames.has(String(p.name).trim().toLowerCase()))
+      .filter((p, i, all) => all.findIndex(q => placeKey(q.name) === placeKey(p.name)) === i)   // drop duplicates
       .map((p, idx) => ({
         id: `gp_${safeId(String(p.name || "").toLowerCase()).slice(0, 22) || idx}_${idx}`,
         name: p.name,
