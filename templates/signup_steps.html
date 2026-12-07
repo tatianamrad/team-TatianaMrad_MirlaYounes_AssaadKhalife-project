@@ -53,7 +53,7 @@
       </section>
 
       <section class="su-step" id="suStep2" hidden>
-        <h1 tabindex="-1">Every love story starts with the basics</h1>
+        <h2 tabindex="-1">Every love story starts with the basics</h2>
         <fieldset class="form-fieldset-clean su-grid">
           <legend class="sr-only">Couple names, wedding date, and estimated budget</legend>
           <div class="su-field"><label for="suFirst">First name</label><input type="text" id="suFirst" name="first_name" autocomplete="given-name" maxlength="60" required></div>
@@ -89,7 +89,7 @@
       </section>
 
       <section class="su-step" id="suStep3" hidden>
-        <h1 tabindex="-1">Lovely! Now let's save your details</h1>
+        <h2 tabindex="-1">Lovely! Now let's save your details</h2>
         <a class="su-google" id="suGoogleBtn" href="{{ url_for('auth.google_login', next=page_bootstrap.nextUrl) }}">
           {% include "_google_icon.html" %}
           Continue with Google

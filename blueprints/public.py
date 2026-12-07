@@ -4,7 +4,7 @@ blueprints/public.py -- Public Venue Discovery, Slippy Map, Chained Domain Searc
 import os
 import time
 
-from flask import Blueprint, current_app, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, Response, current_app, jsonify, redirect, render_template, request, url_for
 
 import api_client
 import domain_search
@@ -209,6 +209,41 @@ def venues_directory_domain_path(domain_slug):
 @public_bp.route("/services")
 def services_directory():
     return _render_map_or_list_page(default_view="list", default_dir_mode="vendors")
+
+
+def _public_url(endpoint):
+    """Absolute URL for robots/sitemap; https everywhere except local runs."""
+    url = url_for(endpoint, _external=True)
+    if not request.host.startswith(("localhost", "127.0.0.1")):
+        url = url.replace("http://", "https://", 1)
+    return url
+
+
+@public_bp.route("/robots.txt")
+def robots_txt():
+    lines = [
+        "User-agent: *",
+        "Disallow: /api/",
+        "Disallow: /dashboard",
+        "Disallow: /profile",
+        "Disallow: /onboarding",
+        "Disallow: /rsvp/",
+        "",
+        f"Sitemap: {_public_url('public.sitemap_xml')}",
+    ]
+    return Response("\n".join(lines) + "\n", mimetype="text/plain")
+
+
+@public_bp.route("/sitemap.xml")
+def sitemap_xml():
+    pages = ["public.home", "public.venues_map", "public.venues_directory", "public.services_directory"]
+    urls = "".join(f"  <url><loc>{_public_url(page)}</loc></url>\n" for page in pages)
+    body = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        f"{urls}</urlset>\n"
+    )
+    return Response(body, mimetype="application/xml")
 
 
 @public_bp.route("/api/venues/gather-coords", methods=["POST"])

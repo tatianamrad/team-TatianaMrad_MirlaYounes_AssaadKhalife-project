@@ -1,5 +1,16 @@
 {% extends "base.html" %}
-{% block title %}3a2belkon (عقْبَالْكُن) — Lebanese Wedding Venues Map{% endblock %}
+{% block title %}
+  {%- set seo_ep = request.endpoint or '' %}
+  {%- if seo_ep == 'public.services_directory' -%}Wedding Vendors &amp; Services in Lebanon — 3a2belkon (عقبالكن)
+  {%- elif seo_ep.startswith('public.venues_directory') -%}Wedding Venues in Lebanon: Browse &amp; Compare — 3a2belkon (عقبالكن)
+  {%- else -%}Lebanese Wedding Venues Map — 3a2belkon (عقبالكن){%- endif -%}
+{% endblock %}
+{% block meta_description %}
+  {%- set seo_ep = request.endpoint or '' %}
+  {%- if seo_ep == 'public.services_directory' -%}Find wedding photographers, zaffe bands, caterers and other trusted vendors across Lebanon, with prices in USD and LBP.
+  {%- elif seo_ep.startswith('public.venues_directory') -%}Browse and compare wedding venues across Lebanon by region, capacity and price in USD and LBP.
+  {%- else -%}Explore wedding venues across Lebanon on an interactive map, from Beirut to Byblos, the Chouf and the Metn.{%- endif -%}
+{% endblock %}
 {% block body_attrs %} class="map-viewport-body{{ ' list-open' if page_bootstrap is defined and page_bootstrap.get('initialView') == 'list' else '' }}"{% endblock %}
 {% block extra_css %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/map.css') }}">

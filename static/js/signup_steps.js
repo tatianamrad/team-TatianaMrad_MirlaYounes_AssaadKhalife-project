@@ -104,7 +104,7 @@
 
     window.scrollTo(0, 0);
     if (focusHeading) {
-      const heading = document.querySelector(`#suStep${n} h1`);
+      const heading = document.querySelector(`#suStep${n} h1, #suStep${n} h2`);
       if (heading) {
         heading.focus();
       }
