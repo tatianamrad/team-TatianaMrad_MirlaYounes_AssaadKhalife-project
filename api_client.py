@@ -13,6 +13,7 @@ CACHE_TTL_SECONDS = 3600
 _API_CACHE = {}
 OSM_HEADERS = {"User-Agent": "3a2belkon-GIN446-WeddingPlanner/1.0"}
 OSM_SEARCH_URL = "https://nominatim.openstreetmap.org/search"
+OSM_STAY_TYPES = {"hotel", "guest_house", "resort", "motel", "hostel", "apartment"}
 
 VENUE_CATEGORY_MAP = {
     "hotels": "accommodation.hotel,beach.beach_resort,accommodation.guest_house",
@@ -165,11 +166,18 @@ def search_places_lebanon(city_query="Byblos", venue_type="all", name_query="", 
             except (requests.RequestException, ValueError):
                 pass
 
+    return search_hotels_osm(city_query=city_query, name_query=name_query, limit=limit)
+
+
+def search_hotels_osm(city_query="Byblos", name_query="", limit=12):
+    """Find hotels in a Lebanese city with OpenStreetMap search (the map's "Found online" pins)."""
     geo = geocode_lebanon(city_query or "Byblos")
     rows = _osm_query_rows(f"{name_query or 'hotel'} {city_query} Lebanon".strip(), limit=max(1, min(12, int(limit))))
     if rows:
         places = []
         for r in rows:
+            if r.get("type") not in OSM_STAY_TYPES:
+                continue  # skip streets and areas whose name only contains "hotel" (e.g. Rue Hôtel Dieu)
             if r.get("lat") and r.get("lon"):
                 places.append({
                     "place_id": f"osm_{r.get('place_id', '')}",

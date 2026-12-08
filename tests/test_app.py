@@ -885,3 +885,21 @@ def test_multi_layer_escaping_and_bundle_hygiene(client, monkeypatch):
         css_txt = open(css_path, encoding="utf-8").read()
         assert "@import" not in css_txt, f"Render-blocking @import found in {css_path}"
 
+
+
+def test_map_online_pins_use_openstreetmap_hotels_only(client, monkeypatch):
+    """The map's "Found online" pins come from OpenStreetMap hotels; streets named "Hôtel ..." are skipped."""
+    fake_rows = [
+        {"place_id": 1, "name": "Ahiram Hotel", "type": "hotel", "lat": "34.12", "lon": "35.64", "display_name": "Ahiram Hotel, Byblos"},
+        {"place_id": 2, "name": "Rue Hôtel Dieu", "type": "tertiary", "lat": "33.88", "lon": "35.51", "display_name": "Rue Hôtel Dieu, Beirut"},
+    ]
+    monkeypatch.setattr("api_client._osm_query_rows", lambda *_a, **_kw: fake_rows)
+
+    def no_geoapify(*_a, **_kw):
+        raise AssertionError("source=osm must not call Geoapify places")
+
+    monkeypatch.setattr("api_client.search_places_lebanon", no_geoapify)
+    data = client.get("/api/geoapify/places?city=Byblos&source=osm").get_json()
+    assert data["ok"] is True
+    assert data["provider"] == "OpenStreetMap Live API"
+    assert [p["name"] for p in data["places"]] == ["Ahiram Hotel"]

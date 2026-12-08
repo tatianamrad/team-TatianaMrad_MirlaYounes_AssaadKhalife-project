@@ -297,6 +297,13 @@ def api_configure_geoapify():
 
 @public_bp.route("/api/geoapify/places")
 def api_geoapify_places():
+    if request.args.get("source") == "osm":
+        # The map's "Found online" pins: hotels from OpenStreetMap (they match our hotel photos).
+        result = api_client.search_hotels_osm(
+            city_query=clean_text(request.args.get("city"), 80, "Byblos"),
+            name_query=clean_text(request.args.get("q"), 120),
+        )
+        return jsonify(result), (200 if result.get("ok") else 503)
     result = api_client.search_places_lebanon(
         city_query=clean_text(request.args.get("city"), 80, "Byblos"),
         venue_type=clean_text(request.args.get("type"), 32, "all"),

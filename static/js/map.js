@@ -1183,7 +1183,7 @@
       const responses = await Promise.all(
         targetCities.map(async c => {
           try {
-            const resp = await fetch(`/api/geoapify/places?city=${encodeParam(c)}`, { headers: { Accept: "application/json" } });
+            const resp = await fetch(`/api/geoapify/places?city=${encodeParam(c)}&source=osm`, { headers: { Accept: "application/json" } });
             if (!resp.ok) {
               throw new Error(`HTTP ${resp.status}`);
             }
